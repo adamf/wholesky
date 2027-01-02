@@ -264,7 +264,7 @@ func Compile(opts CompileOptions) (*Manifest, error) {
 				}
 				plan, quietLast = typesFor(freq, r.seg, r.back), quiet
 				main := mainType(r.seg, r.back)
-				block, blockBack = blockOf(r.seg, main, km), blockOf(r.back, main, km)
+				block, blockBack = blockOf(r.seg, main, km, model), blockOf(r.back, main, km, model)
 				if a.flown {
 					outs, backs = fl.gates(c.Designator, *src, *dst, freq), fl.gates(c.Designator, *dst, *src, freq)
 				}
@@ -311,7 +311,7 @@ func Compile(opts CompileOptions) (*Manifest, error) {
 				}
 				if r.seg == nil {
 					// A leg with no record has the block time of its type.
-					block = ScheduledBlock(eq, seats, km)
+					block = ScheduledBlockFor(eq, seats, km, model)
 					blockBack = block
 				}
 				numbers[c.Designator]++
@@ -442,6 +442,7 @@ func Compile(opts CompileOptions) (*Manifest, error) {
 		Region:   strings.Join(opts.Countries, ","),
 		Airports: apts, Carriers: carriers, Flights: flights,
 		Spares: planSpares(flights, hubs),
+		Blocks: BlocksWithAllowance,
 	}
 	if local {
 		m.Clock = ClockLocal

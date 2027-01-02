@@ -385,7 +385,7 @@ func (s *Sim) askWaitThen(ctx context.Context, f world.Flight, fate dayplan.Flig
 	sort.SliceStable(groups, func(i, j int) bool { return groups[i].pax > groups[j].pax })
 	var from []string
 	for _, g := range groups[:min(3, len(groups))] {
-		from = append(from, fmt.Sprintf("%d off %s%s from %s, which lands at %s, %d minutes late", g.pax, g.in.Carrier, strings.TrimLeft(g.in.Number, "0"), g.in.From, hhmm(g.in.ArrMin+g.late), g.late))
+		from = append(from, fmt.Sprintf("%d off %s%s from %s, which lands at %s, %d minutes late", g.pax, g.in.Carrier, strings.TrimLeft(g.in.Number, "0"), g.in.From, hhmm(g.in.ArrMin+g.late), max(g.late, 0)))
 	}
 	if len(groups) > 3 {
 		from = append(from, fmt.Sprintf("the others off %d more flights", len(groups)-3))

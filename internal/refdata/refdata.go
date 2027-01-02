@@ -433,6 +433,8 @@ var (
 // BlockTime is the line of the block time of a type: the minutes of a
 // leg from gate to gate are ground + kilometres of great circle x 60 /
 // kmh. The table is block-times.csv, which scripts/block_table.py makes.
+// The figure is the mean of the minutes that were flown, and no schedule:
+// a schedule has the allowance of BlockAllowance on it.
 // For 33 types it is the line of the minutes ramp to ramp of the T-100
 // Segment table of the Bureau of Transportation Statistics, July 2025 to
 // June 2026. For 6 types it is the line of the minutes in the air of
@@ -449,4 +451,58 @@ func BlockTime(code string) (ground, kmh float64, ok bool) {
 	})
 	b, ok := blockBy[strings.ToUpper(code)]
 	return b[0], b[1], ok && b[1] > 0
+}
+
+// BlockBand is 1 band of distance of the table of the allowance of a
+// scheduled block (block-allowance.csv, which scripts/block_allowance.py
+// makes from the on-time record of the carriers of the United States for
+// November 2025).
+type BlockBand struct {
+	// FromKM is the first kilometre of great circle of the band. The band
+	// ends where the next one starts, and the last has no end.
+	FromKM int
+	// Allowance is the minutes that a schedule has over the mean flown
+	// minutes of a leg: the mean of the scheduled minutes less the flown
+	// minutes of the flown flights of the band.
+	Allowance float64
+	// Spread is the points 5, 10, ... 95 in 100 of the flown minutes of a
+	// flight less the mean flown minutes of its carrier and pair.
+	Spread [19]float64
+}
+
+var (
+	bandOnce sync.Once
+	bands    []BlockBand
+)
+
+// BlockAllowance is the band of the table for a leg of km kilometres of
+// great circle. A distance under the first band has the first band.
+func BlockAllowance(km int) BlockBand {
+	bandOnce.Do(func() {
+		for _, r := range rows("block-allowance.csv") {
+			b := BlockBand{FromKM: int(num(r[0])), Allowance: num(r[3])}
+			for i := range b.Spread {
+				b.Spread[i] = num(r[5+i])
+			}
+			bands = append(bands, b)
+		}
+	})
+	at := bands[0]
+	for _, b := range bands {
+		if km >= b.FromKM {
+			at = b
+		}
+	}
+	return at
+}
+
+// Over is the flown minutes of a leg of the band less the mean flown
+// minutes, at the point q in 100 of the flights, with a straight line
+// between 2 points of the table. A point under 5 has the figure of 5,
+// and a point over 95 that of 95: the table does not have the ends of
+// the record.
+func (b BlockBand) Over(q float64) float64 {
+	at := (min(max(q, 5), 95) - 5) / 5
+	i := min(int(at), len(b.Spread)-2)
+	return b.Spread[i] + (b.Spread[i+1]-b.Spread[i])*(at-float64(i))
 }

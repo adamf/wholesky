@@ -46,6 +46,10 @@ type Model struct {
 	Now int
 	// Own is the world's own-delay model; nil for none.
 	Own dayplan.Own
+	// Flown is the world's draw of the flown block of a leg
+	// (dayplan.Options.Flown); nil for a world that flies each leg in its
+	// block. A play has the draw of the world's day.
+	Flown dayplan.Flown
 	// DrawCause is the cause that the day draws with a flight's delay
 	// (dayplan.Options.DrawCause).
 	DrawCause func(world.Flight, time.Time) string
@@ -348,7 +352,7 @@ func (m *Model) Play(r Realisation, d Decided) Impact {
 	// A projection is of the weather, the crews and the policy. It finds no
 	// defect: the model does not have the open defects of the day, and the
 	// defects of a first day are not those.
-	opts := dayplan.Options{Weather: cells, GroundStops: stops, Cancel: all, Calendar: m.Calendar, NoDefects: true, DrawCause: m.DrawCause}
+	opts := dayplan.Options{Weather: cells, GroundStops: stops, Cancel: all, Calendar: m.Calendar, NoDefects: true, DrawCause: m.DrawCause, Flown: m.Flown}
 	if m.DeIceHold {
 		opts.DeIceHold = map[string]bool{m.Carrier: true}
 	}

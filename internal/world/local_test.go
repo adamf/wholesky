@@ -65,12 +65,13 @@ func localMinute(m *Manifest, iata string, min int) int {
 
 // A carrier has 1 route between 2 airports on the equator, 11.57 degrees of
 // longitude apart, and both have the clock of Tokyo: 9 hours ahead of UTC.
-// The route is 1,286 kilometres and its block time is 138 minutes for
-// an Airbus A320, by the table of the block times (42.5 + 1,286 x 60 / 808). The
+// The route is 1,286 kilometres and its block time is 143 minutes for
+// an Airbus A320: the 138 minutes flown of the table of the block times
+// (42.5 + 1,286 x 60 / 808) and the allowance of 5 of its distance. The
 // carrier has no hub with banks, so its aircraft leaves the base in the
 // first wave. The first aircraft of a base has minute 65 of the wave
 // (TestTheFirstWaveOfABase): 06:05 by the clock of the base, which is
-// 21:05 UTC, minute 1,265. It lands at minute 1,403. The flight back leaves after
+// 21:05 UTC, minute 1,265. It lands at minute 1,408. The flight back leaves after
 // the turn, which is after the UTC midnight: its minute is over 1,440.
 // The carrier's quiet minute nearest to 04:00 at the hub is 19:00 UTC,
 // minute 1,140, and no aircraft is in the air then.
@@ -86,11 +87,11 @@ func TestADepartureIsByTheClockOfItsAirport(t *testing.T) {
 		t.Fatalf("%d flights, want 2", len(m.Flights))
 	}
 	out, back := m.Flights[0], m.Flights[1]
-	if out.From != "EAA" || out.KM != 1286 || out.BlockMin != 138 {
+	if out.From != "EAA" || out.KM != 1286 || out.BlockMin != 143 {
 		t.Fatalf("the flight out is %+v", out)
 	}
-	if out.DepMin != 1265 || out.ArrMin != 1403 {
-		t.Errorf("the flight out leaves at %d and lands at %d, want 1265 and 1403", out.DepMin, out.ArrMin)
+	if out.DepMin != 1265 || out.ArrMin != 1408 {
+		t.Errorf("the flight out leaves at %d and lands at %d, want 1265 and 1408", out.DepMin, out.ArrMin)
 	}
 	if got := localMinute(m, "EAA", out.DepMin); got != 6*60+5 {
 		t.Errorf("the flight out leaves at minute %d of its airport's day, want 365", got)
@@ -99,7 +100,7 @@ func TestADepartureIsByTheClockOfItsAirport(t *testing.T) {
 	if back.DepMin <= 1440 || back.DepMin < out.ArrMin+turn || back.DepMin > out.ArrMin+turn+19 || back.DepMin%5 != 0 {
 		t.Errorf("the flight back leaves at %d: want a minute over 1440, from %d to %d, in steps of 5", back.DepMin, out.ArrMin+turn, out.ArrMin+turn+19)
 	}
-	if back.ArrMin != back.DepMin+138 {
+	if back.ArrMin != back.DepMin+143 {
 		t.Errorf("the flight back lands at %d", back.ArrMin)
 	}
 	// The manifest says that its clock is the local clock, and a manifest
@@ -123,17 +124,20 @@ func TestADepartureIsByTheClockOfItsAirport(t *testing.T) {
 
 // A long flight has the windows of a long flight. The route is 60
 // degrees of longitude on the equator: 6,953 kilometres and a block time
-// of 528 minutes for a Boeing 787-9 (54.5 + 6,953 x 60 / 881). The clock of the west airport is UTC and the clock of
-// the east airport is 4 hours ahead.
+// of 536 minutes for a Boeing 787-9: the 528 minutes flown of the table
+// (54.5 + 6,953 x 60 / 881) and the allowance of 8 of its distance. The
+// clock of the west airport is UTC and the clock of the east airport is
+// 4 hours ahead. The block was 528 minutes until 1 January 2027, and
+// each hour below was 8 minutes another way.
 //
-// To the east the flight lands 528 + 240 = 768 minutes later by the
-// clocks. It leaves in the morning from 06:00 to 12:10 and lands from
-// 18:48 to 00:58, or it leaves in the evening from 17:00 to 23:10 and
-// lands from 05:48 to 11:58.
+// To the east the flight lands 536 + 240 = 776 minutes later by the
+// clocks. It leaves in the morning from 06:00 to 12:00 and lands from
+// 18:56 to 00:56, or it leaves in the evening from 17:00 to 23:00 and
+// lands from 05:56 to 11:56.
 //
-// To the west the flight lands 528 - 240 = 288 minutes later by the
+// To the west the flight lands 536 - 240 = 296 minutes later by the
 // clocks. No evening departure lands in a morning. The window is a
-// departure from 07:15 to 12:55 and a landing from 12:03 to 17:43. An
+// departure from 07:05 to 12:55 and a landing from 12:01 to 17:51. An
 // aircraft that is ready after 12:55 is 18 hours before the next window,
 // which is more than it waits: it leaves when it has had its turn, and
 // it lands in the afternoon. An aircraft that is ready in the night
@@ -155,16 +159,16 @@ func TestALongFlightHasItsWindows(t *testing.T) {
 			t.Fatal(err)
 		}
 		out, back := m.Flights[0], m.Flights[1]
-		if out.From != "WAA" || out.KM != 6953 || out.BlockMin != 528 {
+		if out.From != "WAA" || out.KM != 6953 || out.BlockMin != 536 {
 			t.Fatalf("the flight out is %+v", out)
 		}
 		dep, arr := localMinute(m, "WAA", out.DepMin), localMinute(m, "WAB", out.ArrMin)
-		morning := dep >= 360 && dep <= 730
-		evening := dep >= 1020 && dep <= 1390
+		morning := dep >= 360 && dep <= 720
+		evening := dep >= 1020 && dep <= 1380
 		if !morning && !evening {
 			t.Errorf("seed %d: the flight east leaves at minute %d of its airport's day", seed, dep)
 		}
-		if arr != wrapDay(dep+768) || (arr >= 60 && arr < 300) {
+		if arr != wrapDay(dep+776) || (arr >= 60 && arr < 300) {
 			t.Errorf("seed %d: the flight east lands at minute %d of its airport's day", seed, arr)
 		}
 		dep, arr = localMinute(m, "WAB", back.DepMin), localMinute(m, "WAA", back.ArrMin)
@@ -173,9 +177,9 @@ func TestALongFlightHasItsWindows(t *testing.T) {
 		if waited < 0 {
 			waited += 24 * 60
 		}
-		window := dep >= 435 && dep <= 775
+		window := dep >= 425 && dep <= 775
 		atOnce := dep > 775 && dep < 900 && waited <= turn+19
-		if (!window && !atOnce) || arr != dep+288 || waited < turn {
+		if (!window && !atOnce) || arr != dep+296 || waited < turn {
 			t.Errorf("seed %d: the flight west leaves at minute %d and lands at minute %d of the airports' days, %d minutes after the flight east landed", seed, dep, arr, waited)
 		}
 		seen[window]++
@@ -189,10 +193,11 @@ func TestALongFlightHasItsWindows(t *testing.T) {
 }
 
 // A flight of 6,953 kilometres between 2 airports with the clock of UTC
-// lands 528 minutes later by the clocks. It leaves in the morning from
-// 06:00 to 12:55 and lands from 14:48 to 21:43, or it leaves in the
-// evening from 20:15 to 23:55 and lands from 05:03 to 08:43. A departure
-// from 13:00 to 20:10 is in neither window: it is not in the morning, or
+// lands 536 minutes later by the clocks (528 until 1 January 2027, when
+// a block had no allowance). It leaves in the morning from 06:00 to
+// 12:55 and lands from 14:56 to 21:51, or it leaves in the evening from
+// 20:05 to 23:55 and lands from 05:01 to 08:51. A departure from 13:00
+// to 20:00 is in neither window: it is not in the morning, or
 // it lands in the small hours.
 func TestALongFlightLeavesInTheMorningOrTheEvening(t *testing.T) {
 	seen := map[bool]int{}
@@ -205,11 +210,11 @@ func TestALongFlightLeavesInTheMorningOrTheEvening(t *testing.T) {
 			t.Fatal(err)
 		}
 		out := m.Flights[0]
-		if out.From != "WAA" || out.BlockMin != 528 {
+		if out.From != "WAA" || out.BlockMin != 536 {
 			t.Fatalf("the flight out is %+v", out)
 		}
 		dep := wrapDay(out.DepMin)
-		morning, evening := dep >= 360 && dep <= 775, dep >= 1215 && dep <= 1435
+		morning, evening := dep >= 360 && dep <= 775, dep >= 1205 && dep <= 1435
 		if !morning && !evening {
 			t.Errorf("seed %d: the flight leaves at minute %d", seed, dep)
 		}
@@ -698,17 +703,19 @@ func TestTheLocalClockPlansNoFlightIntoANightRule(t *testing.T) {
 // `worldc` wrote on 1 January 2027, with the time of the compilation
 // taken out. Until that day the sums were those of 277a94b: the block
 // time of a leg was by its distance only, and it is now by its type
-// (ScheduledBlock).
+// (ScheduledBlock). The sums changed a second time on that day: a block
+// has the allowance of a schedule on the flown figure, and the manifest
+// says so (Manifest.Blocks).
 func TestTheDefaultClockCompilesTheSameWorld(t *testing.T) {
 	for _, c := range []struct {
 		name string
 		opts CompileOptions
 		sum  string
 	}{
-		{"the United Kingdom and France", CompileOptions{Countries: []string{"United Kingdom", "France"}, MaxCarriers: 6}, "1f9e2e45c3b0a28cbfe73af6948af2ca3a8e0bfeb380110cfa19270dd63ba4f6"},
-		{"the United States", CompileOptions{Countries: []string{"United States"}, MaxCarriers: 12}, "6f364f98bfdbe28978acf8d2bd49c4339d37800280c8d8327306b2738b25b651"},
-		{"1 part in 20", CompileOptions{Scale: 0.05}, "83a1ca497212691128e340b00ad0b69781548e03fb0f9b7083a1e2f5356a8124"},
-		{"the whole sky", CompileOptions{}, "5a90f9c9e902c74f23dd305a5d34932fcbfbc5c3475fedfd661e0e4a3e5a9c58"},
+		{"the United Kingdom and France", CompileOptions{Countries: []string{"United Kingdom", "France"}, MaxCarriers: 6}, "bf31d0e3d30247c28bd84e2237182496f5b7aa623d0ab73642ff6ddebc27ae3f"},
+		{"the United States", CompileOptions{Countries: []string{"United States"}, MaxCarriers: 12}, "ad5fc8062c5d7b961cce6d9aca57cff5ce7fe77a7befb9424529b2ae31d2ac1e"},
+		{"1 part in 20", CompileOptions{Scale: 0.05}, "f0339e59edcd433db439b52ccb63973691e5f1c46720ee07caae6e228aeb7ee9"},
+		{"the whole sky", CompileOptions{}, "0aaaf7a36319af807f83c9cf47083a40483596a068eff671cc293cd389eb5ac6"},
 	} {
 		for _, clock := range []string{"", ClockUTC} {
 			opts := c.opts
@@ -963,19 +970,20 @@ func tailsOf(flights []Flight) int {
 }
 
 // A base and 2 stations, with 2 long rotations of the Boeing 787-9, and
-// each airport with the clock of UTC. WAC is 6,953 kilometres and 528
-// minutes from the base, and WAD 5,763 kilometres and 447 minutes. The
-// turn of the type is 90 minutes, and the schedule rounds it up by 0 to
-// 15 more.
+// each airport with the clock of UTC. WAC is 6,953 kilometres and 536
+// minutes from the base, and WAD 5,763 kilometres and 455 minutes: the
+// 528 and the 447 minutes flown of the table, and the allowance of 8 of
+// a leg of 4,000 km or more. The turn of the type is 90 minutes, and the
+// schedule rounds it up by 0 to 15 more.
 //
 // The count of aircraft that a planner needs is 2. A rotation to WAC is
-// 528 + 90 + 528 = 1,146 minutes at the least, so no aircraft flies 2
+// 536 + 90 + 536 = 1,162 minutes at the least, so no aircraft flies 2
 // rotations in 1,440 minutes. And 1 aircraft flies each rotation each
 // day when it is back, with its turn, 1,440 minutes after it left.
 //
 // The flight back from WAC does not land from 01:00 to 05:00, so it
-// leaves at 20:15 at the earliest and lands at 05:03. With its turn the
-// aircraft is free at 06:33 at the earliest. A flight out that leaves
+// leaves at 20:05 at the earliest and lands at 05:01. With its turn the
+// aircraft is free at 06:31 at the earliest. A flight out that leaves
 // at 06:00 is therefore the flight of a second aircraft, and the windows
 // of a long flight open at 06:00. Until 31 December 2026 the draw of the
 // flight out was among each minute of the windows: 6 of these 40 worlds
@@ -989,7 +997,7 @@ func TestALongRotationComesBackInADay(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(m.Flights) != 4 || m.Flights[0].BlockMin != 528 || m.Flights[2].BlockMin != 447 {
+		if len(m.Flights) != 4 || m.Flights[0].BlockMin != 536 || m.Flights[2].BlockMin != 455 {
 			t.Fatalf("seed %d: the flights are %+v", seed, m.Flights)
 		}
 		for i := 0; i < 4; i += 2 {
@@ -1019,22 +1027,26 @@ func TestALongRotationComesBackInADay(t *testing.T) {
 }
 
 // A rotation that comes back in a day only outside the windows that the
-// schedule prefers. WAH is 528 minutes from the base and its clock is 10
-// hours behind. A flight out that leaves at minute d lands at d - 72 by
-// the clock of WAH. No minute is in a window that the schedule prefers:
-// a morning flight lands before noon, and an evening flight after it.
-// The hours of the airports' days are open from 06:15 to 23:55, which is
-// 213 minutes in steps of 5.
+// schedule prefers. WAH is 536 minutes from the base (528 flown and the
+// allowance of 8) and its clock is 10 hours behind. A flight out that
+// leaves at minute d lands at d - 64 by the clock of WAH. No minute is
+// in a window that the schedule prefers: a morning flight lands before
+// noon, and an evening flight after it. The hours of the airports' days
+// are open from 06:05 to 23:55, which is 215 minutes in steps of 5.
 //
-// The flight back lands at the base 312 minutes before its minute of
+// The flight back lands at the base 304 minutes before its minute of
 // departure by the clock of WAH. It does not land from 01:00 to 05:00,
-// so it leaves from 10:12, and its windows are 06:00 to 06:10 and 17:00
-// to 17:10 by the clock of WAH. After a flight out before 13:20 the
-// flight back leaves at 17:00 and lands at 11:48: with a turn of 90
-// minutes the aircraft is free at 13:18. A flight out from 21:45 lands
-// from 20:33, and the flight back waits for 06:00. So the rotation comes
-// back in a day when the flight out leaves from 13:20 to 21:35. Until
-// 31 December 2026 the draw was among the 213 minutes.
+// so it leaves from 10:04, and its windows are 06:00 and 17:00 by the
+// clock of WAH. The aircraft has had its turn of 90 minutes at d + 26 by
+// that clock. After a flight out to 16:30 the flight back leaves at
+// 17:00 and lands at 11:56: the aircraft is free at 13:26, so a flight
+// out of 13:30 or later has its aircraft back. A flight out from 21:30
+// has had its turn from 21:56, which is 22:00 in steps of 5 and 8 hours
+// before 06:00: the flight back waits for 06:00. So the rotation comes
+// back in a day when the flight out leaves from 13:30 to 21:25. Until
+// 31 December 2026 the draw was among the minutes of the day. With the
+// block of 528 minutes that a leg had until 1 January 2027 the limits
+// were 13:20 and 21:35.
 func TestALongRotationComesBackInADayOutsideItsWindows(t *testing.T) {
 	for seed := int64(1); seed <= 20; seed++ {
 		dir := localData(t,
@@ -1045,11 +1057,11 @@ func TestALongRotationComesBackInADayOutsideItsWindows(t *testing.T) {
 			t.Fatal(err)
 		}
 		out, back := m.Flights[0], m.Flights[1]
-		if out.From != "WAA" || out.BlockMin != 528 || len(m.Flights) != 2 {
+		if out.From != "WAA" || out.BlockMin != 536 || len(m.Flights) != 2 {
 			t.Fatalf("seed %d: the flights are %+v", seed, m.Flights)
 		}
-		if at := wrapDay(out.DepMin); at < 800 || at > 1295 {
-			t.Errorf("seed %d: the flight out leaves at minute %d, want 800 to 1295", seed, at)
+		if at := wrapDay(out.DepMin); at < 810 || at > 1285 {
+			t.Errorf("seed %d: the flight out leaves at minute %d, want 810 to 1285", seed, at)
 		}
 		if out.Tail != back.Tail || tailsOf(m.Flights) != 1 {
 			t.Errorf("seed %d: the aircraft are %s and %s, want 1", seed, out.Tail, back.Tail)
@@ -1058,22 +1070,24 @@ func TestALongRotationComesBackInADayOutsideItsWindows(t *testing.T) {
 }
 
 // The same at a hub. The hub of bankWorld has its 12 short rotations
-// and 1 long rotation of 447 minutes, and its waves of departures begin
+// and 1 long rotation of 455 minutes (447 flown and the allowance of 8:
+// the minutes below were for 447 until 1 January 2027), and its waves of
+// departures begin
 // at 07:00, 08:00, 12:45, 17:30 and 22:15. A wave is 15 minutes wide.
 //
 // With the clock of UTC at the other airport, the flight out is in a
 // window that the schedule prefers in 4 of the waves. From the waves of
-// 07:00 and 08:00 it lands at 14:27 and 15:27, the flight back leaves at
-// 23:30 for the wave of arrivals of 07:00, and with a turn of 90 minutes
-// the aircraft is free at 08:27 at the earliest: after its flight out
+// 07:00 and 08:00 it lands at 14:35 and 15:35, the flight back leaves at
+// 23:25 for the wave of arrivals of 07:00, and with a turn of 90 minutes
+// the aircraft is free at 08:30 at the earliest: after its flight out
 // of the next day. From the wave of 12:45 it is free at the same minute,
 // and from the wave of 22:15 the flight back lands in the wave of 16:30.
 // So the flight out leaves at 12:45 or at 22:15.
 //
 // With a clock 8 hours behind at the other airport, the flight out is
 // in a window only in the wave of 12:45. The flight back then lands in
-// the wave of 11:45 of the next day, at 11:42, and the aircraft is free
-// at 13:12: 27 minutes late. From the wave of 17:30, which is in the
+// the wave of 11:45 of the next day, and with its turn of 90 minutes the
+// aircraft is free after 12:45: it is late. From the wave of 17:30, which is in the
 // hours of the airports' days and in no window, the flight back lands
 // in the same wave of arrivals. So the flight out leaves at 17:30.
 func TestALongRotationOfAHubComesBackInADay(t *testing.T) {
@@ -1105,7 +1119,7 @@ func TestALongRotationOfAHubComesBackInADay(t *testing.T) {
 					back = f
 				}
 			}
-			if out.BlockMin != 447 || back.BlockMin != 447 || out.Equipment != "789" {
+			if out.BlockMin != 455 || back.BlockMin != 455 || out.Equipment != "789" {
 				t.Fatalf("%s, seed %d: the long flights are %+v and %+v", c.zone, seed, out, back)
 			}
 			at, in := wrapDay(out.DepMin), false

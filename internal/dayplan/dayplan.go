@@ -50,8 +50,16 @@ type Flight struct {
 	// part of the departure delay. See pairing.go.
 	LateCrew int
 	// Recover is the minutes of its own delay that the flight makes up in
-	// the air: it lands that much less late than it left.
+	// the air: it lands that much less late than it left. It is 0 in a
+	// plan that draws the flown block of a leg (BlockOver).
 	Recover int
+	// BlockOver is the minutes that the leg flies over its scheduled
+	// block on this day, from gate to gate: the draw of the plan
+	// (Options.Flown). It is under 0 for a leg that flies less than its
+	// block, which is most legs of a schedule with an allowance: such a
+	// leg lands before its time when it leaves on time. The waits of the
+	// day (the slot, the hold, the queue, the gate) come on it.
+	BlockOver int
 	// CTOT is the calculated take-off time the slot gave, minutes into the
 	// day, when the flight is regulated; Regulation and Cause name why.
 	CTOT       int
@@ -429,6 +437,8 @@ type Plan struct {
 	// climate, when not nil, is each airport's mean temperature of a month
 	// in place of airport.MeanTemp: Options.Climate.
 	climate func(iata string, month time.Month) (celsius float64, ok bool)
+	// flown is the draw of the flown block of a leg: Options.Flown.
+	flown Flown
 	// iceHold is the carriers whose policy holds a departure at its gate
 	// before a de-icing: see SetDeIceHold, in deice.go.
 	iceHold map[string]bool
@@ -557,6 +567,10 @@ func (p *Plan) Lookup(f world.Flight) (Flight, bool) {
 // Own is the flight's own delay model: what the carrier does to itself.
 type Own func(f world.Flight, day time.Time) (dep, arr int)
 
+// Flown is the minutes that a leg flies over its scheduled block on a
+// day, and under 0 for a leg that flies less. See Options.Flown.
+type Flown func(f world.Flight, day time.Time) int
+
 // The plan's constants: the minimum turnaround a tail needs, the report
 // lead and release a crew has, the reserve callout, and how far a slot may
 // push a flight before the regulation would suspend it instead. The taxi
@@ -622,7 +636,7 @@ func Build(m *world.Manifest, day time.Time, own Own) *Plan {
 func BuildWith(m *world.Manifest, day time.Time, own Own, opts Options) *Plan {
 	p := &Plan{Day: day, Calendar: opts.Calendar, rotDay: opts.Calendar, Replay: m.Replay != nil, Flights: map[string]*Flight{}, drawCause: opts.DrawCause, Staff: opts.Staff, MinTurn: opts.MinTurn, released: map[string]bool{}, ready: map[string]bool{},
 		starts: opts.Starts, left: map[string]leftAt{}, checks: opts.Checks, noAirports: opts.NoAirports, calm: opts.Calm, onTime: opts.OnTime, taxi: opts.Taxi,
-		climate: opts.Climate, iceHold: copySet(opts.DeIceHold)}
+		climate: opts.Climate, iceHold: copySet(opts.DeIceHold), flown: opts.Flown}
 	p.calNow.Store(&opts.Calendar)
 	if opts.OnTime {
 		own = nil
@@ -649,6 +663,14 @@ func BuildWith(m *world.Manifest, day time.Time, own Own, opts Options) *Plan {
 		} else if own != nil {
 			pf.Own, pf.ArrDelay = own(f, p.od.Date(f.Carrier, day))
 			pf.DepDelay, pf.Recover = pf.Own, pf.Own-pf.ArrDelay
+			if opts.Flown != nil {
+				// The minutes of the leg against its block are the plan's
+				// draw. The arrival figure of the own delay is not read:
+				// what a leg makes up in the air is in the draw, and the
+				// 2 would count it 2 times.
+				pf.Recover, pf.BlockOver = 0, opts.Flown(f, p.od.Date(f.Carrier, day))
+				pf.ArrDelay = pf.Own + pf.BlockOver
+			}
 			if pf.Drawn = max(pf.Own, 0); pf.Drawn > 0 && opts.DrawCause != nil {
 				pf.DrawnCause = opts.DrawCause(f, p.od.Date(f.Carrier, day))
 			}

@@ -3136,6 +3136,27 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   787-9 has 15.1 fewer and the 777-300ER 35.5 fewer. The default world
   has 32,115 aircraft in lines, where it had 31,552, and no leg under
   the least block.
+- **The scheduled block of a leg was the mean of the minutes that were
+  flown, and each leg flew it to the minute.** The table of the block
+  times has the mean ramp minutes of a type over a distance. A schedule
+  has more minutes: in the on-time record of November 2025 the scheduled
+  minutes are 5.2 over the mean flown minutes, and 75 flights in 100 are
+  flown in their scheduled minutes. The plan flew each leg in its block,
+  less 0 to 8 minutes for a leg that left late. A late aircraft got back
+  only the 2 to 5 minutes of a turn. On a flown Tuesday of 8 carriers,
+  Ryanair had 78 legs in 100 on time on the first leg of a line and 31
+  on the seventh. Fixed on 1 January 2027. The scheduled block is the
+  flown figure and the allowance of its distance, 4 to 8 minutes
+  (`world.ScheduledBlockFor`,
+  `internal/refdata/data/block-allowance.csv`). The simulator draws the
+  minutes that a leg flies around the flown figure
+  (`world.FlownBlock`), and a leg can land before its time. On the same
+  Tuesday to 20:24 UTC, 46 legs in 100 landed on time on the sixth leg
+  of a line of Ryanair, where 38 did at that hour. The share that left
+  on time did not change. The default
+  world has 32,580 aircraft in lines, where it had 32,115
+  ([noc.md](noc.md), "The allowance of a schedule" and "The flown block
+  of a leg").
 
 ## Open: the day and its clock
 
@@ -3491,6 +3512,40 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   stall. What came after the link was up again is a fault of the
   gateway and is told in jetway: the backlog of the peer waited out its
   backoff, and 373 messages were given up.
+- **The delay of a leg at its gate has the late aircraft of the record
+  in it.** `delayFor` draws 62 legs in 100 with no delay, 20 with 1 to
+  15 minutes, 12 with 16 to 45, 5 with 46 to 120 and 1 with more. Each
+  leg of the on-time record of November 2025 has 66.0, 14.9, 9.3, 6.7
+  and 3.0, with its late aircraft. The plan then adds the late aircraft
+  of the world. The first leg of a tail on a day of the record has no
+  late aircraft: it has 79.1, 10.6, 4.8, 3.4 and 2.1. The record has 86
+  to 93 legs in 100 on time on the first leg of a line, and the flown
+  world has 78 to 86. The draw of the flown block has 2 legs in 100 that
+  land 15 minutes late or more after a departure on time, and the record
+  has 5.4: the ends of the record are the waits that the plan makes.
+- **The estimate of the arrival in a departure message is the scheduled
+  arrival and the delay of the departure.** The leg lands at its
+  scheduled arrival and its arrival delay, which has the flown block of
+  the leg in it since 1 January 2027. The estimate is later than the
+  landing for 3 legs in 4, by 7 minutes at the middle. Until that day it
+  was 0 to 8 minutes later, for a leg that left late. The ground system
+  needs the arrival delay of the leg for a better estimate
+  (`internal/host/host.go`). It is not changed.
+- **A leg that lands before its time meets 3 rules that were made for a
+  leg on time.** A landing before the end of a rule of the night is
+  closed: the plan holds the leg at its gate of departure
+  (`internal/dayplan/surface.go`). A leg with a slot for its arrival
+  lands before the slot by the minutes that it flies under its block
+  (`unqueued`, `internal/dayplan/record.go`), and the rate of the
+  program does not count that. The count of the gates of an airport is
+  from the schedule, and a leg that is early waits for its gate with
+  the cause of the plan. None of the 3 is measured apart.
+- **3 lines for a leg that lands before its time have no test.** An
+  aircraft on the ground for a defect keeps the draw of a leg with no
+  line (`internal/sim/noc.go`). The text of a late connection says 0
+  minutes for an aircraft that is early
+  (`internal/sim/connections.go`). The play of the desk has the draw of
+  the day of the world (`noc.Model.Flown`), and no test reads it.
 
 ## Open: the schedule by the local clock
 
@@ -4153,6 +4208,36 @@ the fixed list, because the world still flies the schedule of before.
   than it, and 6 to 13 in 100 of those of the Airbus A321, the A321neo
   and the Boeing 737 MAX 8. The least block of a Dash 8-400 is at the
   510 km an hour of a turboprop, and 137 of its legs are under it.
+- **The turn of a schedule is under the least turn of the record.**
+  `ScheduledTurn` gives a narrow-body 25 minutes at an ultra-low-cost
+  carrier and 30 at a low-cost carrier. The on-time record of November
+  2025 has the turns of a tail on a day at 1 airport. The 3
+  ultra-low-cost carriers of the record schedule 45 minutes at the point
+  5 in 100 of their 26,124 turns, and 55 at the middle. Their flown
+  turns have 36 minutes at the point 1 and 43 at the point 5. Southwest
+  schedules 35 and 40 minutes, and its flown turns have 30 and 36. The
+  network carriers schedule 30 and 59, and their flown turns have 25
+  and 31. A turn whose aircraft came in 15 minutes late or more gave
+  back 9 minutes at a network carrier, 3 at an ultra-low-cost carrier
+  and none at Southwest, at the middle. The record is of the United
+  States, and no page was read for the turn of a carrier of another
+  region. The turn is not changed: a longer turn also moves the banks
+  of a hub carrier.
+- **The allowance of a schedule is by the distance only.** The table is
+  from the on-time record of the United States, and each carrier of the
+  world has it. The record has 4.8 minutes for the network carriers, 6.9
+  for the 2 low-cost carriers and 4.0 for the 3 ultra-low-cost
+  carriers, and the hour of the departure moves it by about 1 minute.
+  The spread of the flown minutes is by the distance only too: each leg
+  has its own draw, and no day and no airport moves the legs together.
+- **A longer block takes some rotations of the tables over the wait of
+  30 minutes.** A rotation of the flown tables keeps its minute of the
+  tables when its aircraft is back 30 minutes after that minute or
+  sooner (`flownWait`). With 5 minutes more in a block, some are not:
+  the flight back leaves on the next day, or with another aircraft. The
+  world by the local clock has 28,157 aircraft in lines where it had
+  27,521, and Ryanair has 711 where it had 693. The tables have 647
+  aircraft of Ryanair.
 
 ## Open: cancellations and recovery
 

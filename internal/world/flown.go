@@ -40,8 +40,9 @@ import (
 //     by the rules of a pair of the record (record.go), with the 91 days
 //     of the tables.
 //   - The block time. The middle value of the minutes in the air and the
-//     taxi times of the 2 airports (internal/airport), in the bounds of
-//     a block time of the record.
+//     taxi times of the 2 airports (internal/airport), which are flown
+//     minutes, and the allowance of a schedule on them (blockOf), in the
+//     bounds of a block time of the record.
 //   - The hours. The tables have the minutes of the UTC day at which the
 //     flights of a pair left the runway. Rotation i of the n of a pair
 //     leaves at the minute at the place (i + 0.5) / n of the list, less

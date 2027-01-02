@@ -69,7 +69,22 @@ func own(pf *Flight, r Flight) (dep, arr int) {
 // flights again changed 4,945 of them.
 func (p *Plan) standing(f world.Flight, pf *Flight) (dep, arr int) {
 	dep, arr = p.unqueued(f, pf)
-	return dep + pf.Curfew + pf.Hold + pf.DeIce, landed(arr+pf.Curfew+pf.Hold+pf.DeIce, pf.Queue)
+	return dep + pf.Curfew + pf.Hold + pf.DeIce, landed(arr+pf.Curfew+pf.Hold+pf.DeIce, p.queued(pf))
+}
+
+// queued is the wait of a leg in the queue for the runway beyond the
+// reference wait, as it moves the time at which the leg lands. In a plan
+// that flies each leg in its block, a wait that is shorter than the
+// reference wait makes up delay (landed). In a plan that draws the flown
+// block of a leg (Options.Flown) it makes up nothing: the draw has the
+// waits of an ordinary day in it, and it is not under the least block of
+// the type. On a flown Tuesday of 1 January 2027 the 2 together took 110
+// of 7,405 landed legs under the least block, 1 of them by 24 minutes.
+func (p *Plan) queued(pf *Flight) int {
+	if p.flown != nil {
+		return max(pf.Queue, 0)
+	}
+	return pf.Queue
 }
 
 // landed is the delay with which a leg lands, from its delay before the
@@ -88,8 +103,12 @@ func (p *Plan) unqueued(f world.Flight, pf *Flight) (dep, arr int) {
 	key := Key(f)
 	r, ok := p.rec[key]
 	if !ok {
+		// A leg lands as late as it left, less what it makes up of its
+		// own delay in the air (Recover), or with the minutes that it
+		// flies over its block on the day (BlockOver, which is under 0
+		// for most legs). A plan has 1 of the 2, and the other is 0.
 		dep = max(pf.Own, pf.ATFM)
-		arr = max(pf.Own-pf.Recover, pf.ATFM)
+		arr = max(pf.Own-pf.Recover, pf.ATFM) + pf.BlockOver
 	} else {
 		dep, arr = own(pf, r)
 		for i := range p.Regulations {

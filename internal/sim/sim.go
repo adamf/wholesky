@@ -963,7 +963,7 @@ func bootBase(ctx context.Context, m *world.Manifest, opts Options, withSwitch b
 	}
 	s.initEconomy(m, opts)
 	s.initCommerce(m)
-	planOpts := dayplan.Options{Staff: staff, MinTurn: minTurn, Climate: opts.climateOf, DrawCause: drawCause}
+	planOpts := dayplan.Options{Staff: staff, MinTurn: minTurn, Climate: opts.climateOf, DrawCause: drawCause, Flown: flownOf(m)}
 	if opts.Still {
 		planOpts.Calm, planOpts.NoAirports, planOpts.NoDefects, planOpts.OnTime = true, true, true, true
 	}

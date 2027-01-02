@@ -1600,7 +1600,7 @@ func (p *Plan) workLeg(ev event, a *acRun, runs map[string]*dutyRun, hubs map[st
 			pf.ArrDelay += late
 		}
 		pf.DepDelay += pf.Hold + pf.DeIce
-		pf.ArrDelay = landed(pf.ArrDelay+pf.Hold+pf.DeIce, pf.Queue) + pf.GateWait + pf.Bus
+		pf.ArrDelay = landed(pf.ArrDelay+pf.Hold+pf.DeIce, p.queued(pf)) + pf.GateWait + pf.Bus
 	}
 	// The crew: at the station, and within the limits at the day's times.
 	// With a roster, the check uses the named crew's own history.

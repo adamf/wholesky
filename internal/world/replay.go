@@ -21,6 +21,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/adamf/wholesky/internal/equipment"
 )
 
 // Actual is what really happened to a flight, from the record.
@@ -259,7 +261,7 @@ func CompileReplay(opts ReplayOptions) (*Manifest, error) {
 		}
 		equip, seats := replayEquipment(carrier, from, to, km)
 		if local && num(rec, "CRSElapsedTime") <= 0 {
-			block = ScheduledBlock(equip, seats, km)
+			block = ScheduledBlockFor(equip, seats, km, equipment.ModelOf(carrier))
 		}
 		seats = seatsAt(false, carrier, equip, seats)
 		number := fmt.Sprintf("%04d", num(rec, "Flight_Number_Operating_Airline"))
@@ -578,9 +580,12 @@ func ferryBetween(before, next Flight, airports map[string]*Airport) (Flight, bo
 		return Flight{}, false
 	}
 	km := haversineKM(from.Lat, from.Lon, to.Lat, to.Lon)
+	// An empty leg has no passengers and no published time: its block is
+	// the flown figure of its type, with no allowance of a schedule, and
+	// never under the least block.
 	ferry := Flight{
 		Carrier: before.Carrier, From: from.IATA, To: to.IATA,
-		BlockMin: ScheduledBlock(before.Equipment, before.Seats, km), KM: int(km), Equipment: before.Equipment, Ferry: true,
+		BlockMin: equipment.ScheduledBlockBy(before.Equipment, before.Seats, int(km), TableBlock), KM: int(km), Equipment: before.Equipment, Ferry: true,
 	}
 	ferry.DepMin = up5(inAt(before) + leastTurn(before, ferry))
 	ferry.ArrMin = ferry.DepMin + ferry.BlockMin

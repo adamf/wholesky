@@ -47,7 +47,7 @@ func flownWorld(t *testing.T, later string) string {
 			"QQ,AAA,BBB,320,182,40\nQQ,BBB,AAA,320,182,44\n",
 		flownTimesFile: "carrier,origin,dest,minutes\n" +
 			"ZY,AAA,BBB,0711 " + later + "\nZY,BBB,AAA,0918 1720\n" +
-			"ZY,AAA,CCC,0500 1200\nZY,CCC,AAA,0800 1540\n",
+			"ZY,AAA,CCC,0500 1200\nZY,CCC,AAA,0805 1540\n",
 	}
 	for name, text := range files {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
@@ -91,19 +91,27 @@ func legsOf(m *Manifest, carrier, from, to string) []Flight {
 // A320: 1.33 and 0.67 of the 2 rotations, so each type has 1.
 //
 // The block time. A small airport has 11 minutes of taxi out and 5 in.
-// AAA to BBB is 40 + 16 = 56 minutes and BBB to AAA 44 + 16 = 60. AAA to
-// CCC is (96 x 91 + 100 x 46) / 137 = 97.3, which is 97.
+// AAA to BBB is 40 + 16 = 56 minutes flown and BBB to AAA 44 + 16 = 60.
+// AAA to CCC is (96 x 91 + 100 x 46) / 137 = 97.3, which is 97. Each
+// pair is 500 km or more apart, and a schedule has 5 minutes on the
+// flown minutes of such a leg (BlockAllowance): the blocks are 61, 65
+// and 102. Until 1 January 2027 they were 56, 60 and 97, and the second
+// flight from AAA to BBB left the runway at 16:00 and the first from CCC
+// at 08:00 in this test: each is 5 minutes another way now, so that the
+// aircraft still has its flight back 30 minutes after a minute of the
+// tables.
 //
 // The hours. The first flight from AAA to BBB left the runway at 07:11
 // UTC in August: it left its gate at 07:00 UTC, which is 09:00 in AAA.
 // In the season of the schedule 09:00 in AAA is 08:00 UTC, minute 480.
-// The second left the runway at 16:00: 15:49 UTC at the gate, 17:49 in
-// AAA, and 17:50 in steps of 5 minutes, which is minute 1010. From CCC,
+// The second left the runway at 15:55: 15:44 UTC at the gate, 17:44 in
+// AAA, and 17:45 in steps of 5 minutes, which is minute 1005. From CCC,
 // whose clock does not change, the runway minute 15:40 is the gate
-// minute 15:29, and 15:30 in steps of 5: minute 930.
+// minute 15:29, and 15:30 in steps of 5: minute 930. The runway minute
+// 08:05 there is the gate minute 07:54, and 07:55 in steps of 5: 475.
 //
 // The flight back. The aircraft of the first rotation to BBB lands at
-// minute 536 and has had its turn of 50 minutes at 586. The minutes of
+// minute 541 and has had its turn of 50 minutes at 591. The minutes of
 // the other direction are 605 and 1,090 (09:18 and 17:20 on the runway
 // at BBB): the flight back leaves at 605. The aircraft of the second
 // rotation lands at 1,066 and has had its turn at 1,116, which is 1,120
@@ -111,7 +119,7 @@ func legsOf(m *Manifest, carrier, from, to string) []Flight {
 // back is that flight, and it leaves at 1,120. The turn is the turn of
 // the schedule, with no minutes more.
 func TestACoveredCarrierFliesTheFlightsOfTheTables(t *testing.T) {
-	dir := flownWorld(t, "1600")
+	dir := flownWorld(t, "1555")
 	m, err := Compile(CompileOptions{DataDir: dir, Seed: 1, Clock: ClockLocal})
 	if err != nil {
 		t.Fatal(err)
@@ -145,8 +153,8 @@ func TestACoveredCarrierFliesTheFlightsOfTheTables(t *testing.T) {
 		t.Fatalf("the turn of the A320 is %d minutes: the figures of this test are for 50", turn)
 	}
 	for i, f := range []Flight{out[0], out[1], back[0], back[1]} {
-		wantDep := []int{480, 1010, 605, 1120}[i]
-		wantBlock := []int{56, 56, 60, 60}[i]
+		wantDep := []int{480, 1005, 605, 1120}[i]
+		wantBlock := []int{61, 61, 65, 65}[i]
 		if wrapDay(f.DepMin) != wantDep || f.BlockMin != wantBlock || f.Equipment != "320" || f.Days != "" {
 			t.Errorf("%s%s from %s leaves at %d with %d minutes of block time, a %s, on the days %q: want %d, %d, a 320 on each day",
 				f.Carrier, f.Number, f.From, wrapDay(f.DepMin), f.BlockMin, f.Equipment, f.Days, wantDep, wantBlock)
@@ -164,8 +172,8 @@ func TestACoveredCarrierFliesTheFlightsOfTheTables(t *testing.T) {
 	for _, f := range far {
 		types[f.Equipment]++
 		days[f.Equipment] = f.Days
-		if f.BlockMin != 97 {
-			t.Errorf("%s%s from AAA to CCC has %d minutes of block time, want 97", f.Carrier, f.Number, f.BlockMin)
+		if f.BlockMin != 102 {
+			t.Errorf("%s%s from AAA to CCC has %d minutes of block time, want 102", f.Carrier, f.Number, f.BlockMin)
 		}
 	}
 	// The record's rule gives the days to the first rotation of the day,
@@ -175,8 +183,11 @@ func TestACoveredCarrierFliesTheFlightsOfTheTables(t *testing.T) {
 	}
 	// The 737-800 flies each day. It leaves the runway of AAA at 12:00
 	// UTC in August: 11:49 at the gate, 13:49 in AAA, 13:50 in steps of
-	// 5, minute 770. It lands at 867 and has had its turn at 917. The
-	// flight back leaves at the minute of the tables, 930.
+	// 5, minute 770. It lands at 872 and has had its turn at 922, which
+	// is 925 in steps of 5. The A320 left at minute 350, landed at 452
+	// and had its turn at 502, which is 505: the minute 475 of the tables
+	// is 30 minutes before that, and is its flight back. The flight back
+	// of the 737-800 leaves at the other minute of the tables, 930.
 	for _, f := range append(far, home...) {
 		if f.Equipment != "73H" {
 			continue

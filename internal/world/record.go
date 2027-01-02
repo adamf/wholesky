@@ -499,17 +499,20 @@ func mainType(sg, back *segment) string {
 	return best
 }
 
-// blockOf is the block time of a direction of the record, or the block
-// time of the schedule for the main type of the pair when the record has
-// none that can be right (ScheduledBlock). A block time of the record is
-// a time that was flown. It can be under the least block of the type,
-// which has no wind: the compiler keeps it.
-func blockOf(sg *segment, typ string, km float64) int {
-	plain := ScheduledBlock(typ, 0, km)
+// blockOf is the scheduled block of a direction of the record, or the
+// block time of the schedule for the main type of the pair when the
+// record has none that can be right (ScheduledBlockFor). The ramp minutes
+// of the record are minutes that were flown, and a sum of them gives a
+// mean: the scheduled block is that mean and the allowance of a schedule
+// (BlockAllowance), as for a figure of the table. The record has no
+// schedule. Such a block can be under the least block of the type, which
+// has no wind: the compiler keeps it.
+func blockOf(sg *segment, typ string, km float64, model equipment.Model) int {
+	plain := ScheduledBlockFor(typ, 0, km, model)
 	if sg == nil || sg.departures <= 0 {
 		return plain
 	}
-	b := sg.ramp / sg.departures
+	b := sg.ramp/sg.departures + float64(BlockAllowance(int(km)))
 	if b < blockLeast*float64(plain) || b > blockMost*float64(plain) {
 		return plain
 	}

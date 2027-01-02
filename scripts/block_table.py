@@ -12,7 +12,9 @@ internal/refdata/data/block-times.csv, from 2 sources.
 `t100`: the T-100 Segment (All Carriers) table of the Bureau of
 Transportation Statistics, July 2025 to June 2026, as scripts/t100_fetch.py
 saves it in data/bts/t100/. It has the minutes ramp to ramp that were
-flown, by carrier, pair of airports, type and month. A segment is 1
+flown, by carrier, pair of airports, type and month. The record has the
+sum of the ramp minutes of a segment and its departures: the figure of
+a segment is a mean, and no middle value. A segment is 1
 carrier, pair with a direction and type with 12 departures or more of
 scheduled passenger service in the 12 months, ramp minutes, both
 airports in airports.dat and 50 km or more. A type with MIN segments or
@@ -38,6 +40,9 @@ internal/airport and internal/equipment (GroundMinutes) have them.
 (turboprop, regional jet, narrow-body, wide-body) that is nearest by
 seats among the types with a line, and the first of the table when 2
 are as near.
+
+The figures of the table are flown minutes. A schedule has an allowance
+on them: scripts/block_allowance.py makes its table.
 
 The files are data: run this script with `python3 -I` from another
 directory.

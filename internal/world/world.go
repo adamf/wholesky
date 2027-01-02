@@ -23,7 +23,6 @@ import (
 
 	"github.com/adamf/wholesky/internal/cabins"
 	"github.com/adamf/wholesky/internal/equipment"
-	"github.com/adamf/wholesky/internal/refdata"
 )
 
 // Airport is a place a flight can touch.
@@ -186,6 +185,17 @@ type Manifest struct {
 	Follows   map[string]string `json:"follows,omitempty"`
 	Positions []Position        `json:"positions,omitempty"`
 
+	// Blocks says what the scheduled block of a flight of the manifest
+	// is. BlocksWithAllowance is the mean minutes that such a leg is
+	// flown in and the allowance of a schedule (ScheduledBlockFor,
+	// allowance.go). The simulator then draws the minutes that a leg
+	// flies on a day around its flown figure, and not around its
+	// scheduled block (FlownBlock). Empty is a block with no allowance
+	// of the record, as each manifest had before 1 January 2027: a leg
+	// of such a manifest is flown in its scheduled block. The compiler
+	// writes it.
+	Blocks string `json:"blocks,omitempty"`
+
 	Airports []Airport `json:"airports"`
 	Carriers []Carrier `json:"carriers"`
 	Flights  []Flight  `json:"flights"`
@@ -249,6 +259,10 @@ func haversineKM(lat1, lon1, lat2, lon2 float64) float64 {
 // LinesByWeek is the value of Manifest.Lines for a manifest whose
 // aircraft have a line for each day of the week.
 const LinesByWeek = "week"
+
+// BlocksWithAllowance is the value of Manifest.Blocks for a manifest
+// whose scheduled blocks have the allowance of a schedule.
+const BlocksWithAllowance = "allowance"
 
 // LayoutsByCarrier is the value of Manifest.Layouts for a manifest whose
 // aircraft have the layout of their carrier.
@@ -405,33 +419,6 @@ func equipmentFor(km float64) (string, int) {
 	default:
 		return "77W", 360
 	}
-}
-
-// TableBlock is the block time of a type over km kilometres of great
-// circle by the table of the block times (refdata.BlockTime): the line
-// of the minutes ramp to ramp that were flown. It is a source of
-// equipment.ScheduledBlockBy, and it has no figure for a type that the
-// table does not have.
-func TableBlock(code string, seats, km int) (int, bool) {
-	ground, kmh, ok := refdata.BlockTime(code)
-	if !ok || km <= 0 {
-		return 0, false
-	}
-	return int(math.Round(ground + float64(km)*60/kmh)), true
-}
-
-// ScheduledBlock is the block time that the schedule gives a leg of a
-// type over km kilometres of great circle: the figure of the table of
-// the block times, and never under the least block of the type
-// (equipment.ScheduledBlockBy with TableBlock). A type that the table
-// does not have has the least block and the allowance of the model.
-//
-// Until 1 January 2027 each type had the block of the distance at 820
-// kilometres an hour and 30 or 40 minutes. An ATR 72 flies 510 kilometres
-// an hour: its leg of 496 km from London Luton to Belfast had 66 minutes
-// in the schedule, and the least that the type can fly is 78.
-func ScheduledBlock(code string, seats int, km float64) int {
-	return equipment.ScheduledBlockBy(code, seats, int(km), TableBlock)
 }
 
 // Haversine is the great-circle distance between two points in

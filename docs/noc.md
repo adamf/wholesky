@@ -3050,7 +3050,7 @@ distance only to a route with no type in the data.
 
 **The block time of a leg.** A leg with no record of its own has the
 block time of its aircraft type over the distance, by both clocks
-(`world.ScheduledBlock`). `internal/refdata/data/block-times.csv` has a
+(`world.ScheduledBlockFor`). `internal/refdata/data/block-times.csv` has a
 line for each of the 45 types: minutes on the ground and kilometres an
 hour over the great circle. `scripts/block_table.py` makes it. 33 types
 have the line of least squares of the minutes ramp to ramp of the T-100
@@ -3066,8 +3066,136 @@ turboprops of 9 and 19 seats. 6 types have the figures of the nearest
 type of their body, and the table names it. A block time is never under
 the least block of the type (`equipment.ScheduledBlockBy`). Until 1
 January 2027 each type had the distance at 820 km an hour and 30 or 40
-minutes. The times of the table are times that were flown: a timetable
-has some minutes more.
+minutes. The figure of the table is the flown figure of a leg. For a
+type of the T-100 table it is a mean: that table has the sum of the
+ramp minutes of a segment, and no middle value. The scheduled block of
+a leg is the flown figure and the allowance of a schedule.
+
+**The allowance of a schedule.** A carrier schedules a leg for more
+minutes than the leg takes on the mean day.
+`internal/refdata/data/block-allowance.csv` has the allowance by the
+distance of the leg, and `scripts/block_allowance.py` makes it. The
+source is the on-time record of the Bureau of Transportation Statistics
+for November 2025: 612,628 flown flights of the carriers of the United
+States that report. The allowance of a band is the mean of the scheduled
+minutes less the flown minutes of its flights. The schedule has it in
+whole minutes (`world.BlockAllowance`).
+
+| Distance, km | Flights | Allowance, minutes | In the schedule | Flights in 100 that were flown in their scheduled minutes |
+| --- | ---: | ---: | ---: | ---: |
+| 0 to 499 | 115,225 | 4.1 | 4 | 74.4 |
+| 500 to 999 | 177,864 | 4.8 | 5 | 75.5 |
+| 1,000 to 1,499 | 124,901 | 5.4 | 5 | 75.4 |
+| 1,500 to 2,499 | 127,853 | 5.4 | 5 | 73.8 |
+| 2,500 to 3,999 | 54,953 | 7.3 | 7 | 74.6 |
+| 4,000 and more | 11,832 | 8.4 | 8 | 72.3 |
+
+The allowance is minutes, and no share of the flight. Over the 8,049
+pairs of 1 carrier with 20 flights or more, the scheduled minutes are
+6.7 and 1.007 times the middle flown minutes of the pair. That is 10.2
+in 100 of a leg of less than 500 km and 2.7 in 100 of a leg of 4,000 km
+or more. The page en.wikipedia.org/wiki/Schedule_padding says "about
+110% of the expected flight time", which the record has only for the
+shortest legs. A schedule is at the point 75 in 100 of the flown minutes
+at each distance. The abstract of Hao and Hansen, "Block time
+reliability and scheduled block time setting"
+(ideas.repec.org/a/eee/transb/v69y2014icp98-111.html), says that poor
+on-time performance leads to a longer scheduled block in the next year.
+No page with a figure for the carriers of another region was opened:
+for them the allowance is the model, from the record of the United
+States.
+
+The table has 1 column for each kind of carrier. The record has 4.8
+minutes for the network carriers (443,890 flights), 6.9 for the 2
+low-cost carriers (130,994) and 4.0 for the 3 ultra-low-cost carriers
+(37,744). Those figures are measured and not used. Southwest is 85 in
+100 of the flights of its kind and has 7.4 minutes, and JetBlue has
+3.9: that is the choice of a carrier, and no rule of a kind. The hour of
+the departure moves the allowance by about 1 minute, and is not built.
+
+The on-time file names no aircraft type, and the world has no register
+of aircraft. The T-100 types of the carrier and segment of each flight
+of a tail give a type to 1,520 of the 6,094 tails, with 8 votes in 10
+or more. On those tails the table of the block times is 0.3 minutes
+under the mean flown minutes and 3 minutes over the middle flown
+minutes, and 59 flights in 100 are flown in its figure.
+
+**The flown block of a leg.** The simulator draws the minutes that a
+leg flies around its flown figure, which is its scheduled block less
+the allowance (`world.FlownBlock`, `internal/sim/flownblock.go`). The
+draw is by the flight and the date. Its spread is that of the record
+for the distance of the leg: the flown minutes of a flight less the
+mean flown minutes of its carrier and pair, from the point 5 to the
+point 95 in 100. For a leg of 1,000 to 1,499 km that is 17 minutes
+under the flown figure to 23 over, and 2 under at the middle. A leg
+does not fly less than the least block of its type.
+
+The ends of the record are not drawn. The plan makes them itself: the
+slot, the hold, the queue for the runway, the de-icing and the
+diversion. The plan takes the delay of a leg at its gate from the draw
+of the delay (`delayFor`), and the minutes of its block from this draw
+(`dayplan.Options.Flown`, `Flight.BlockOver`). It does not read the
+arrival figure of the draw of the delay. A wait for the runway that is
+shorter than the reference wait makes up no minutes of such a leg: the
+draw has the waits of an ordinary day in it. About 3 legs in 4 fly their
+block or less. Such a leg lands before its time when it leaves on time,
+and no leg leaves before its time. A late aircraft gets minutes back on
+each leg of its line.
+
+A manifest says what its blocks are (`Manifest.Blocks`). The simulator
+draws the flown block only for a manifest whose blocks have the
+allowance. Each leg of a manifest that was compiled before 1 January
+2027 is flown in its block, as before. A recorded flight keeps its
+record, and an empty leg of a recorded day has the flown figure with no
+allowance.
+
+By a compile, the mean leg of the default world has 5.2 minutes more:
+the Airbus A320 5.0, the A321 5.6, the ATR 72 4.0, and the Boeing 787-9
+and the 777-300ER 8.0. The default world has 32,580 aircraft in lines
+where it had 32,115, and 277,283 block hours where it had 268,365. The
+world by the local clock has 28,157 aircraft where it had 27,521.
+Ryanair has 711 where it had 693, and the tables of the flown flights
+have 647.
+
+A world of 8 carriers by the local clock was flown from a Monday to
+20:24 UTC of the Tuesday, 26 January 2027, before the rule of the short
+wait for the runway. 79 legs in 100 of Ryanair were flown in their
+block, and the middle leg was 7 minutes under it. The table has the
+legs of Ryanair that landed less than 15 minutes late, and those that
+left less than 15 minutes late, by the place of the leg in the line of
+its aircraft. The row with no allowance is of a world of the stream
+"fleet" at the same hour, with the first table of the block times: the
+2 worlds are not of 1 tree.
+
+| Ryanair, the Tuesday to 20:24 UTC | Leg 1 | Leg 2 | Leg 3 | Leg 4 | Leg 5 | Leg 6 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Landed on time, no allowance | 78 | 65 | 63 | 53 | 44 | 38 |
+| Landed on time, with the allowance | 78 | 68 | 62 | 59 | 51 | 46 |
+| Left on time, no allowance | 75 | 62 | 59 | 51 | 39 | 35 |
+| Left on time, with the allowance | 76 | 63 | 56 | 51 | 41 | 38 |
+
+The legs that land on time are 4 in 100 more of each leg of Ryanair,
+and 6 to 8 more on the legs 4 to 6. The legs that leave on time do not
+change, and the line of the world falls more than the line of the
+record. The draw of the delay at the gate is the larger part of that:
+see "The delay of a leg at its gate" in
+[known-defects.md](known-defects.md). On that run 194 of 12,807 legs
+flew less than the least block of their type, where 85 did with no
+allowance. A short wait for the runway made up minutes of a block that
+was at its least. The rule of the short wait is not flown.
+
+The record has the share of legs on time by the place of a leg in the
+line of its tail on a day. A leg is on time when it lands less than 15
+minutes late.
+
+| Carriers of the record | Leg 1 | Leg 2 | Leg 3 | Leg 4 | Leg 5 | Leg 6 | Leg 7 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Network, each day | 86 | 81 | 78 | 77 | 74 | 76 | 72 |
+| Low-cost, each day | 91 | 84 | 78 | 72 | 69 | 68 | 66 |
+| Ultra-low-cost, each day | 87 | 79 | 75 | 71 | 68 | 63 | |
+| Network, Tuesdays | 88 | 85 | 82 | 81 | 78 | 80 | 76 |
+| Low-cost, Tuesdays | 93 | 88 | 83 | 80 | 79 | 80 | 75 |
+| Ultra-low-cost, Tuesdays | 88 | 82 | 80 | 76 | 72 | | |
 
 **The United States.** For each flight that touches the United States
 the compiler reads the T-100 Segment (All Carriers) table of the Bureau
@@ -3090,8 +3218,10 @@ of Transportation Statistics, July 2025 to June 2026, in place of the
   has the mean seats of a departure of that type of the carrier that
   flew it.
 - The block time is the minutes ramp to ramp of a direction divided by
-  its departures, when that is from 0.6 to 1.8 of the block time that
-  the schedule gives the main type of the pair over the distance.
+  its departures, and the allowance of a schedule for the distance. The
+  record has flown minutes and no schedule. The block is taken when it
+  is from 0.6 to 1.8 of the block time that the schedule gives the main
+  type of the pair over the distance.
 - The table has the carrier that flew a flight. The on-time record of
   November 2025 has the carrier that sold it too
   (`data/us-selling-carriers.csv`, made by `scripts/selling_bts.py`). A
@@ -3411,7 +3541,8 @@ whole, and China Southern has 1.84 and is not.
 - The flights a day, the types and the days of a pair of the tables are
   by the rules of a pair of the T-100 table, with 91 days.
 - The block time is the middle value of the minutes in the air and the
-  taxi times of the 2 airports.
+  taxi times of the 2 airports, which are flown minutes, and the
+  allowance of a schedule for the distance.
 - The hours. `data/adsb-times.csv` has 1 minute of the UTC day for each
   flight of the mean day of a pair: the minute at which a flight left
   the runway. Rotation i of n has the minute at the place (i + 0.5) / n

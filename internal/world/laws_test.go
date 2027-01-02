@@ -173,7 +173,8 @@ func writeRecord(t *testing.T) string {
 // leaves Denver, where it was going: it came there. The flight of N8
 // has no time in the record. Its 967 miles are 1,555 km, and the block
 // time of a Boeing 737-800 over that distance is 41.2 + 1,555 x 60 / 802
-// = 158 minutes, by the table of the block times. By the
+// = 158 minutes flown, by the table of the block times, and 163 with the
+// allowance of 5 of a schedule (158 until 1 January 2027). By the
 // UTC clock it has 60, where a jet needs 93.
 //
 // 4 aircraft are at 1 airport when their next flight leaves another. N2
@@ -206,7 +207,7 @@ func TestARecordedDayInOperatingDays(t *testing.T) {
 		"0012": {"N5", 900, 1070}, "0013": {"N5", 1200, 1310}, "0014": {"N5-2", 1440, 1530},
 		"0015": {"N6", 1020, 1140}, "0016": {"N6", 1320, 1420},
 		"0017": {"N7", 1080, 1220}, "0018": {"N7", 1380, 1530},
-		"0019": {"N8", 1080, 1238},
+		"0019": {"N8", 1080, 1243},
 		"0020": {"N9", 900, 1060}, "0021": {"N9-2", 1380, 1470},
 		"0022": {"N10", 1320, 1430}, "0023": {"N10", 1260, 1370},
 		"0024": {"N11", 900, 1070}, "0025": {"N11-2", 1215, 1305},

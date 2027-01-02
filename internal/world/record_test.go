@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/adamf/wholesky/internal/equipment"
 	"github.com/adamf/wholesky/internal/refdata"
 )
 
@@ -96,8 +97,13 @@ func recordWorld(t *testing.T) string {
 //
 // MA between UAA and UBB: its own 1,460 departures and the 365 of HW,
 // which merged into it: 1,825, which is 5 a day. 5 rotations of a
-// 737-800, with 75 minutes of block time from UAA and 85 back. The seats
-// are those of the layout, 172, and not the 160 of the record.
+// 737-800, with 80 minutes of block time from UAA and 90 back: the 75
+// and the 85 minutes ramp to ramp of the record are flown minutes, and
+// the schedule has the allowance of 5 of the distance on them. Each
+// block of this test has its allowance: 5 minutes, and 4 between UBB and
+// UCC, which are under 500 km apart. Until 1 January 2027 a block was
+// the minutes of the record. The seats are those of the layout, 172, and
+// not the 160 of the record.
 //
 // RG between UAA and UBB has 1,460 departures, 4 a day. 30 in 40 of its
 // flights from UAA were sold by MA and 10 in 40 by OB: 3 rotations for
@@ -108,14 +114,14 @@ func recordWorld(t *testing.T) string {
 // MA between UAA and XDD: 730 departures each way, 2 a day. The 737-800
 // has 980 of the 1,460 and the A220-100 480: 1.34 and 0.66 rotations.
 // Each has 1. The A220-100 has no layout: it has the 109 seats of the
-// record. The block time of the schedule is 208 minutes
-// and the record has 200.
+// record. The block time of the schedule for the type is 213 minutes
+// (208 flown and 5), and the record has 200 flown: the block is 205.
 //
 // MA between UAA and UCC: 950 departures, 2.60 a day: 2 rotations each
 // day and 1 that does not fly on a Tuesday or a Saturday. The record
-// has no minutes from UAA, and 500 back, which is more than 1.8 times
-// the 116 of a Boeing 737-800 over the distance: both block times are
-// those of the table of the block times.
+// has no minutes from UAA, and 500 back, which with the 5 is more than
+// 1.8 times the 121 of a Boeing 737-800 over the distance (116 flown
+// and 5): both block times are the 121 of the schedule for the type.
 //
 // RG between UAA and UCC, 2 a day, is sold by MA. RG between UBB and
 // UCC, 1 a day, is not in the table of the selling carriers: MA has the
@@ -193,8 +199,8 @@ func TestTheUnitedStatesIsFromTheRecord(t *testing.T) {
 		}
 	}
 	for _, f := range m.Flights {
-		block := map[string]int{"MA UAA>UBB ": 75, "MA UBB>UAA ": 85, "MA UAA>XDD ": 200, "MA XDD>UAA ": 200, "MA UAA>UCC ": 116, "MA UCC>UAA ": 116,
-			"MA UAA>UBB RG": 80, "MA UAA>UCC RG": 110, "MA UBB>UCC RG": 60, "NW UBB>UCC ": 60, "OB UFF>XDD RG": 70}[f.Carrier+" "+f.From+">"+f.To+" "+f.Operator]
+		block := map[string]int{"MA UAA>UBB ": 80, "MA UBB>UAA ": 90, "MA UAA>XDD ": 205, "MA XDD>UAA ": 205, "MA UAA>UCC ": 121, "MA UCC>UAA ": 121,
+			"MA UAA>UBB RG": 85, "MA UAA>UCC RG": 115, "MA UBB>UCC RG": 64, "NW UBB>UCC ": 64, "OB UFF>XDD RG": 75}[f.Carrier+" "+f.From+">"+f.To+" "+f.Operator]
 		if block != 0 && f.BlockMin != block {
 			t.Errorf("%s%s %s-%s has %d minutes of block time, want %d", f.Carrier, f.Number, f.From, f.To, f.BlockMin, block)
 		}
@@ -284,18 +290,28 @@ func TestTheTypesOfAPairOfTheRecord(t *testing.T) {
 	}
 }
 
-// The block time of the record. 1,000 kilometres have 117 minutes for an
-// Airbus A320 by the table of the block times: 42.5 minutes and 1,000 km
-// at 808 km an hour, which is 74.3. The record's time is taken from 0.6
-// to 1.8 of that: 71 to 210 minutes.
+// The block time of the record. 1,000 kilometres have 122 minutes for an
+// Airbus A320 in a schedule: 42.5 minutes and 1,000 km at 808 km an hour,
+// which is 74.3, are the 117 minutes flown of the table, and the
+// allowance of 1,000 km is 5. The mean ramp minutes of a record are flown
+// minutes too, and its scheduled block is that mean and the same 5: 120
+// minutes flown are a block of 125. The block of a record is taken from
+// 0.6 to 1.8 of the 122, which is 73.2 to 219.6: a mean of 69 gives 74
+// and is taken, 68 gives 73 and is not, 214 gives 219, and 215 gives 220
+// and is not. The kind of the carrier changes nothing.
+//
+// Until 1 January 2027 a record had its mean as its block (120), and the
+// limits were 71 and 210 of a plain block of 117.
 func TestTheBlockTimeOfTheRecord(t *testing.T) {
-	for _, c := range []struct{ ramp, departures, want int }{{120 * 50, 50, 120}, {71 * 50, 50, 71}, {70 * 50, 50, 117}, {210 * 50, 50, 210}, {211 * 50, 50, 117}, {0, 50, 117}, {100, 0, 117}, {0, 0, 117}} {
-		if got := blockOf(&segment{ramp: float64(c.ramp), departures: float64(c.departures)}, "320", 1000); got != c.want {
-			t.Errorf("%d minutes in %d departures: a block time of %d, want %d", c.ramp, c.departures, got, c.want)
+	for _, model := range []equipment.Model{equipment.Network, equipment.LowCost, equipment.UltraLowCost} {
+		for _, c := range []struct{ ramp, departures, want int }{{120 * 50, 50, 125}, {69 * 50, 50, 74}, {68 * 50, 50, 122}, {214 * 50, 50, 219}, {215 * 50, 50, 122}, {0, 50, 122}, {100, 0, 122}, {0, 0, 122}} {
+			if got := blockOf(&segment{ramp: float64(c.ramp), departures: float64(c.departures)}, "320", 1000, model); got != c.want {
+				t.Errorf("%s: %d minutes in %d departures: a block time of %d, want %d", model, c.ramp, c.departures, got, c.want)
+			}
 		}
-	}
-	if got := blockOf(nil, "320", 1000); got != 117 {
-		t.Errorf("no record: a block time of %d, want 117", got)
+		if got := blockOf(nil, "320", 1000, model); got != 122 {
+			t.Errorf("%s: no record: a block time of %d, want 122", model, got)
+		}
 	}
 }
 

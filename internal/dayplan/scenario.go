@@ -29,6 +29,15 @@ type Options struct {
 	// late only for what the plan works out. The plan keeps it, as it
 	// keeps Calm.
 	OnTime bool
+	// Flown, when not nil, gives the minutes that a leg flies over its
+	// scheduled block on a day, and under 0 for a leg that flies less
+	// (Flight.BlockOver). The plan then takes the delay of a leg at its
+	// gate from the own delay and the minutes of its block from here: it
+	// does not read the arrival figure of the own delay. A leg can land
+	// before its time, and no leg leaves before its time. A recorded
+	// flight keeps its record, and a plan that is on time (OnTime) flies
+	// each leg in its block. The plan keeps it, as it keeps Calm.
+	Flown Flown
 	// GroundStops hold departures to an airport for a window.
 	GroundStops []GroundStop
 	// Cancel are flights cancelled before the day runs, by Key, with the
@@ -443,7 +452,7 @@ func (p *Plan) SetCalendar(m *world.Manifest, own Own, day time.Time) {
 // day of the week, and as the day dayN of the world.
 func (p *Plan) rebuild(m *world.Manifest, own Own, starts map[string]string, checks map[string]CheckState, calendar time.Time, dayN int) {
 	fresh := BuildWith(m, p.Day, own, Options{DrawCause: p.drawCause, Staff: p.Staff, MinTurn: p.MinTurn, Starts: starts, Checks: checks, NoAirports: p.noAirports, Taxi: p.taxi, Calendar: calendar,
-		Calm: p.calm, OnTime: p.onTime, DayN: dayN, NoDefects: p.noDefects, Defects: p.mxPolicies(), Climate: p.climate, DeIceHold: p.deIceHolds()})
+		Calm: p.calm, OnTime: p.onTime, DayN: dayN, NoDefects: p.noDefects, Defects: p.mxPolicies(), Climate: p.climate, DeIceHold: p.deIceHolds(), Flown: p.flown})
 	p.mu.Lock()
 	// The lines, the stations and the duties are of the legs that fly on
 	// the day of the week. The new day worked them out, and the plan
