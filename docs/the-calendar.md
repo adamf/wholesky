@@ -184,6 +184,11 @@ Goes away:
 - The reset and the recount of the ledger each day.
 - The open items "2 operating days in a book", "a passenger who is
   moved to tomorrow leaves the world's day" and "a member has no year".
+- The rule that the book of a day goes whole at its end in a world with
+  the calendar (`booksGo`). Today each date of the wire is the day
+  after at a turn, and a place that stays is on a flight of another
+  day of the week. From step 4 a date of the wire is 1 day for good.
+  From step 6 a place on a later date is kept and flown.
 
 Stays:
 

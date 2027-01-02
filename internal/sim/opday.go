@@ -413,3 +413,33 @@ func (s *Sim) Fate() *dayplan.Plan { return s.utcPlan() }
 
 // Pos is the minute of the UTC day at the present.
 func (s *Sim) Pos() int { return int(s.utcPos(time.Now())) }
+
+// booksGo says the book of a day goes whole when the day ends. It is the
+// 1 place that says so: the turn of the UTC day (wrapDay) and the turn of
+// a carrier's own day (rollCarriers) ask it. It is here, with the date of
+// a day: the question is what a date of the wire is after a turn. The
+// calendar of the world counts for each carrier or for none, so the UTC
+// day answers for a carrier too.
+//
+// The world flies 1 date of the wire again and again, so a record of the
+// day that ended names the dates of the day that begins. 2 kinds of
+// world cannot keep such a record:
+//
+//   - A world that writes its books again for each day (Options.Fill).
+//     The new bookings have the locators of the day before.
+//   - A world whose calendar counts (Options.Calendar). Each date of the
+//     wire is the day after at the turn (weekdayOn). A place that was
+//     sold on a Monday is a place on a Tuesday, on which the flight can
+//     be off: the cabin then has bookings and no seat.
+//
+// Until 1 January 2027 only the first kind gave its books up. A world
+// with the calendar and no fill kept each record for 1 day more. In 2
+// live worlds of 12 carriers each, /invariants.json had 7 cabins and 5
+// cabins sold over 0 seats after the first midnight.
+//
+// A world with no fill and no calendar keeps its records for 1 day more,
+// as before: each flight flies each day there, and no cabin loses its
+// seats at a turn (docs/known-defects.md).
+func (s *Sim) booksGo() bool {
+	return s.fill > 0 || !s.calendarDay().IsZero()
+}

@@ -107,6 +107,10 @@ type CabinCount struct {
 	// Flight is the flight as the carrier that flies it names it, Board
 	// its boarding point and Cabin the compartment: "UA3397", "LAX", "Y".
 	Flight, Board, Cabin string
+	// Date is the date of the wire of the flight, for a cabin of another
+	// date than the one that its carrier flies: "08FEB". It is empty for
+	// the cabin of the flight of the day.
+	Date string
 	// State is the state of the cabin.
 	State State
 	// Seats is the seats of the aircraft in the cabin. Authorized is the
@@ -131,6 +135,9 @@ type CabinCount struct {
 
 // Subject names the cabin in a refusal and in a violation.
 func (c CabinCount) Subject() string {
+	if c.Date != "" {
+		return fmt.Sprintf("%s of %s from %s, cabin %s", c.Flight, c.Date, c.Board, c.Cabin)
+	}
 	return fmt.Sprintf("%s from %s, cabin %s", c.Flight, c.Board, c.Cabin)
 }
 

@@ -217,7 +217,7 @@ func (s *Sim) readBooks(ctx context.Context) bookSeats {
 			continue
 		}
 		for _, r := range rows {
-			if !holdsSeat(r.Status) || r.WireDate != wire {
+			if !holdsSeat(r.Status) {
 				continue
 			}
 			f, own := s.ownFlight(code, r.FlightNum, r.Board)
@@ -225,8 +225,10 @@ func (s *Sim) readBooks(ctx context.Context) bookSeats {
 				continue
 			}
 			key := dayplan.Key(f)
-			b.byFlight[key] += r.Seats
-			b.byCabin[key+"/"+inventory.CompartmentIn(t.Inventory.Classes, r.Class, host.Cabins(f, s.capacity))] += r.Seats
+			if r.WireDate == wire {
+				b.byFlight[key] += r.Seats
+			}
+			b.byCabin[cabinOn(key, r.WireDate, inventory.CompartmentIn(t.Inventory.Classes, r.Class, host.Cabins(f, s.capacity)))] += r.Seats
 		}
 	}
 	return b
@@ -372,34 +374,48 @@ func (s *Sim) checkCabins(before map[string][]inventory.Pool, books bookSeats) L
 	was := map[string]int{}
 	for code, pools := range before {
 		for _, p := range pools {
-			was[code+"/"+p.Flight+"/"+p.Board+"/"+p.Compartment] = p.Sold
+			was[cabinOn(code+"/"+p.Flight+"/"+p.Board, p.Date, p.Compartment)] = p.Sold
 		}
 	}
 	counts := map[string]*laws.CabinCount{}
 	var order []string
 	second := map[string]map[string]int{}
+	named := map[string]laws.CabinCount{}
 	for _, code := range books.codes {
 		t := s.Tenants[code]
+		today := strings.ToUpper(s.dateOf(code).Format("02Jan"))
 		for _, p := range t.Inventory.Snapshot() {
 			number := strings.TrimPrefix(p.Flight, code)
+			// A cabin of the date that the carrier flies is named with
+			// no date, as the board names its flight.
+			date := strings.ToUpper(p.Date)
+			if date == today {
+				date = ""
+			}
 			if op, sells := t.Markets(number, p.Board); sells {
 				// A count of the partner under its own number: a second
 				// count of the cabin of the flight that flies.
-				k := op.Carrier + "/" + op.Carrier + strings.TrimLeft(op.Number, "0") + "/" + p.Board + "/" + p.Compartment
+				flies := op.Carrier + strings.TrimLeft(op.Number, "0")
+				k := cabinOn(op.Carrier+"/"+flies+"/"+p.Board, p.Date, p.Compartment)
 				if second[k] == nil {
 					second[k] = map[string]int{}
 				}
 				second[k][p.Flight] += p.Sold
+				named[k] = laws.CabinCount{Flight: flies, Date: date, Board: p.Board, Cabin: p.Compartment}
 				continue
 			}
-			c := &laws.CabinCount{Flight: p.Flight, Board: p.Board, Cabin: p.Compartment, State: laws.CabinOnSale,
+			c := &laws.CabinCount{Flight: p.Flight, Date: date, Board: p.Board, Cabin: p.Compartment, State: laws.CabinOnSale,
 				Seats: p.Seats, Authorized: p.Authorized, Most: t.MostAuthorized(number, p.Board, p.Compartment, p.Seats),
 				Sold: p.Sold, InBooks: -1, Downgauged: t.Downgauged(number, p.Board)}
-			k := code + "/" + p.Flight + "/" + p.Board + "/" + p.Compartment
+			k := cabinOn(code+"/"+p.Flight+"/"+p.Board, p.Date, p.Compartment)
 			if f, own := s.ownFlight(code, number, p.Board); own {
+				// The flight of a later date is not cancelled and has not
+				// left: the plan of the day is about the date that the
+				// carrier flies.
 				switch {
 				case t.Loading():
 					c.State = laws.CabinLoading
+				case date != "":
 				case s.planned() && s.fateOf(f).Cancelled:
 					c.State = laws.CabinCancelled
 				case s.flightHasLeft(f):
@@ -408,9 +424,10 @@ func (s *Sim) checkCabins(before map[string][]inventory.Pool, books bookSeats) L
 				// The books are held against the count of a cabin that is
 				// on sale: the pass that forgets flown records takes the
 				// bookings of a flight that has left, and a book that is
-				// being written is not whole.
+				// being written is not whole. The books of a date are held
+				// against the count of that date.
 				if c.State == laws.CabinOnSale && !books.unread[code] {
-					c.InBooks = booksAgainst(was[k], c.Sold, books.byCabin[dayplan.Key(f)+"/"+p.Compartment])
+					c.InBooks = booksAgainst(was[k], c.Sold, books.byCabin[cabinOn(dayplan.Key(f), p.Date, p.Compartment)])
 				}
 			}
 			counts[k], order = c, append(order, k)
@@ -421,8 +438,8 @@ func (s *Sim) checkCabins(before map[string][]inventory.Pool, books bookSeats) L
 		if c == nil {
 			// The cabin of the flight that flies has no seat sold in its
 			// own count: the second count is the only one.
-			parts := strings.Split(k, "/")
-			c = &laws.CabinCount{Flight: parts[1], Board: parts[2], Cabin: parts[3], State: laws.CabinOnSale, InBooks: -1, Downgauged: true}
+			n := named[k]
+			c = &laws.CabinCount{Flight: n.Flight, Date: n.Date, Board: n.Board, Cabin: n.Cabin, State: laws.CabinOnSale, InBooks: -1, Downgauged: true}
 			counts[k], order = c, append(order, k)
 		}
 		c.Others = others
@@ -433,6 +450,20 @@ func (s *Sim) checkCabins(before map[string][]inventory.Pool, books bookSeats) L
 		law.add(counts[k].Breaks())
 	}
 	return law
+}
+
+// cabinOn is the key of a cabin of a flight on a date of the wire. The
+// inventory has 1 count for each date of a flight, and the books have the
+// date of each segment: the check holds the 2 of the same date together.
+//
+// Until 1 January 2027 the key had no date. A flight with a seat sold on
+// 2 dates, as the flight out of 1 traveller and the flight home of
+// another, was 1 cabin with the count of 1 of the dates, and the books of
+// the date that the world flies were held against it. In a live world of
+// 12 carriers the law then had "the books hold 2 seats of the cabin and
+// the count has 1" for a cabin that was sold to its books.
+func cabinOn(flight, date, cabin string) string {
+	return flight + "/" + strings.ToUpper(date) + "/" + cabin
 }
 
 // federatedInvariants asks every live shard and adds the core's own

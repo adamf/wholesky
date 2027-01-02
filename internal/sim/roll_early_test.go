@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/adamf/jetway/pkg/dcs"
+	"github.com/adamf/jetway/pkg/store"
 
 	"github.com/adamf/wholesky/internal/world"
 )
@@ -374,5 +375,119 @@ func TestTheInventoryOfADayGoesBeforeTheDayTurns(t *testing.T) {
 	}
 	if n := sold(); n != 0 || reads < 100 {
 		t.Errorf("on day 0 the 2 flights that do not fly have %d seats sold, after %d reads of the check; want none sold, and 100 reads or more", n, reads)
+	}
+}
+
+// The book of a carrier goes when its own day ends, in a world with the
+// calendar and no fill.
+//
+// The world is earlyWorld with no fill. Flight 0003 flies on 1 day of
+// the week only: the day of the week of the carrier's day -1, in which
+// the world starts. A record with 2 seats on it is in the carrier's
+// book, and the count has the 2 seats. The loop flies the world through
+// the turn of the carrier's day at 09:00 UTC. On day 0 the flight does
+// not fly and has no seat. The book has no record then and the count no
+// seat, and no reading of /invariants.json beside the loop has a cabin
+// sold over its seats.
+//
+// Until 1 January 2027 the turn of a carrier's day took the book only
+// in a world that writes its books again. The record stayed, and the
+// cabin had 2 seats sold of 0.
+func TestTheBookOfACarrierGoesAtItsOwnTurn(t *testing.T) {
+	if testing.Short() {
+		t.Skip("boots a world")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Minute)
+	defer cancel()
+	unfilled := func(m *world.Manifest) *Sim {
+		s, err := Boot(ctx, m, Options{GDSCount: 1, Still: true, Warp: 600, Calendar: true, Log: slog.New(&errorLines{})})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(s.Stop)
+		atMinute(s, 300)
+		if !s.localClock() || !s.isBack("BB") || s.dayOf("BB") != -1 {
+			t.Fatalf("at 05:00 UTC the world is by the local clock: %v, and the carrier is in day %d; want day -1", s.localClock(), s.dayOf("BB"))
+		}
+		return s
+	}
+	// The day of the week of the carrier's day -1, from a world that is
+	// booted for that question alone.
+	first := unfilled(earlyWorld())
+	weekday, counts := first.weekdayOf("BB", first.dayDate("BB", first.BookingDate))
+	first.Stop()
+	if !counts {
+		t.Fatal("the world has no days of the week")
+	}
+	wd := int(weekday)
+	if wd == 0 {
+		wd = 7
+	}
+	m := earlyWorld()
+	for i := range m.Flights {
+		if m.Flights[i].Number == "0003" {
+			m.Flights[i].Days = fmt.Sprint(wd)
+		}
+	}
+	s := unfilled(m)
+	day, tn := s.BookingDate, s.Tenants["BB"]
+	var f world.Flight
+	for _, g := range s.timetable("BB") {
+		if g.Number == "0003" {
+			f = g
+		}
+	}
+	rec := preDay(1, "STAYS", 2, s.dateOf("BB"), "ota", f)
+	rec.CreatedAt, rec.UpdatedAt = time.Now().UTC(), time.Now().UTC()
+	if err := tn.Store.CreatePNR(ctx, rec, []store.Event{{Type: "created"}}); err != nil {
+		t.Fatal(err)
+	}
+	s.rebuildInventories(ctx)
+	sold := func() int {
+		n, _, _ := (seatWorld{s}).inInventory(f)
+		return n
+	}
+	if !s.fliesOn(f, s.dayDate("BB", day)) || sold() != 2 || recordsIn(ctx, t, tn.Store) != 1 {
+		t.Fatalf("on day -1 flight 0003 flies: %v, the count has %d seats and the book %d records; want a flight with 2 seats in 1 record", s.fliesOn(f, s.dayDate("BB", day)), sold(), recordsIn(ctx, t, tn.Store))
+	}
+	stop, done := make(chan struct{}), make(chan struct{})
+	var seen []Oversold
+	reads := 0
+	go func() {
+		defer close(done)
+		for {
+			select {
+			case <-stop:
+				return
+			default:
+			}
+			if v := s.Invariants(); len(v.Oversold) > 0 && seen == nil {
+				seen = v.Oversold
+			}
+			reads++
+			time.Sleep(200 * time.Microsecond)
+		}
+	}()
+	sky := s.aloftAt(day, 300)
+	prev := 300
+	for cur := 310; cur <= 600; cur += 10 {
+		s.clock.Sync(time.Now(), float64(cur), 0)
+		var ended bool
+		if prev, ended = s.loopTurn(ctx, day, prev, cur, sky); ended {
+			t.Fatal("the world ended its day")
+		}
+		atRest(t, s)
+	}
+	close(stop)
+	<-done
+	if s.dayOf("BB") != 0 || s.fliesOn(f, s.dayDate("BB", day)) {
+		t.Fatalf("at 10:00 UTC the carrier is in day %d and flight 0003 flies: %v; want day 0, on which it does not fly", s.dayOf("BB"), s.fliesOn(f, s.dayDate("BB", day)))
+	}
+	if len(seen) > 0 {
+		t.Errorf("%d cabins were sold over their seats while the day turned: the first is %+v", len(seen), seen[0])
+	}
+	// On 1 starved processor the check was read 54 times.
+	if n, recs := sold(), recordsIn(ctx, t, tn.Store); n != 0 || recs != 0 || reads < 10 {
+		t.Errorf("on day 0 the count has %d seats on flight 0003 and the book has %d records, after %d reads of the check; want none, and 10 reads or more", n, recs, reads)
 	}
 }

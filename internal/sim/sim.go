@@ -1580,12 +1580,13 @@ func (s *Sim) awaitCoupons(ctx context.Context, limit time.Duration) int {
 // Sequential and paced, because hundreds of deletes at once on the shared
 // database is a stampede on the day's first departures.
 //
-// A world that writes its books again for each day (Options.Fill) gives
-// up each record of each carrier, whatever the dates of the record. A
-// book in memory and a book in a database do the same. The world flies 1
-// date of the wire again and again. A booking for a later date of the
-// wire is of a day that the world does not fly, and the new day's
-// bookings have the locators of the day before.
+// A world whose books go at a turn (booksGo) gives up each record of
+// each carrier, whatever the dates of the record. A book in memory and a
+// book in a database do the same. The world flies 1 date of the wire
+// again and again. A booking for a later date of the wire is of a day
+// that the world does not fly. In a world that writes its books again
+// the new day's bookings have the locators of the day before, and in a
+// world with the calendar each date is another day of the week.
 func (s *Sim) purgeTenants(ctx context.Context, before time.Time) { s.purgeTenantsOf(ctx, before, nil) }
 
 // purgeTenantsOf is purgeTenants for the books of some carriers: only has
@@ -1677,14 +1678,14 @@ func (s *Sim) purgeTenantsOf(ctx context.Context, before time.Time, only map[str
 }
 
 // wholeBook says the end of a day takes each record of a node's book. It
-// does in a world that writes the carriers' books again for each day. A
-// carrier's book goes whole in memory and in a database. A distribution
-// system's book goes whole in a database, where nothing else bounds it.
-// Each of its records that the day's retirement left is of a booking
-// that the carriers no longer have. In memory a distribution system's
-// book has a bound and is not purged at all.
+// does in a world whose books go at a turn (booksGo). A carrier's book
+// goes whole in memory and in a database. A distribution system's book
+// goes whole in a database, where nothing else bounds it. Each of its
+// records that the day's retirement left is of a booking that the
+// carriers no longer have. In memory a distribution system's book has a
+// bound and is not purged at all.
 func (s *Sim) wholeBook(code string) bool {
-	if s.fill <= 0 {
+	if !s.booksGo() {
 		return false
 	}
 	if _, tenant := s.Tenants[code]; tenant {

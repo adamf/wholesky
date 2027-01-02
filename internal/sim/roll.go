@@ -337,7 +337,7 @@ func (s *Sim) rollCarriers(ctx context.Context, day time.Time, r dayRoll, sky *s
 	// written: on 30 December 2026 /invariants.json showed 101 such
 	// cabins of United in the seconds of a turn, as cabins sold over
 	// their seats.
-	books := s.fill > 0 && len(s.Tenants) > 0
+	books := s.booksGo() && len(s.Tenants) > 0
 	if books {
 		s.loopAt("the books of the operating day of " + strings.Join(r.codes, " ") + " that ends")
 		if left := s.awaitCoupons(ctx, couponGrace); left > 0 {

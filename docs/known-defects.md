@@ -2805,6 +2805,49 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   1.2 United's and 0.8 Lufthansa's. Still open: a passenger who misses a
   connection off a cancelled flight, and a passenger who makes the next
   flight. The list of the money has the 2 entries.
+- **2 handlers of the world's address that were built at 1 time wrote the
+  same 2 fields.** The world gives jetway a function that puts its routes
+  on a handler, and jetway runs it for each handler that is built from
+  the switch's API. That function also set the guards of the eye and of
+  the fleet board. A world that serves its console builds 1 handler, and
+  a test with a server of its own builds a second: on a loaded machine
+  the race detector stopped a test of the tools (1 January 2027). No
+  guard was lost: each write was of the same value. Fixed on 1 January
+  2027: the guards are set 1 time, before the switch is built
+  (`TestAHandlerOfTheWorldIsBuiltByTwoAtATime`, which fails on the old
+  code under the race detector).
+- **After a midnight, a cabin had bookings and no seat, in a world with
+  the calendar and no fill.** Fixed on 1 January 2027. 2 live worlds of
+  12 carriers showed it after their first midnight: /invariants.json
+  had 7 cabins and 5 cabins as "2 sold of 0", each of a flight with the
+  days 13457, on a date 8 or 12 days after the date that the world
+  flies. The world flies 1 date of the wire again and again, and the
+  calendar says which day each date is: at a turn each date is the day
+  after. No count read a date from a wrong base: the inventory, the
+  doors and the report have the day of a date from 1 function
+  (`weekdayOn`). The book was the fault. A world that writes its books
+  again gives up each record at a turn. A world with no fill kept each
+  record for 1 day after its day: the way home that a traveller bought
+  for a Monday was a place on a Tuesday after the turn, on which the
+  flight is off. The date that the world flies had the same fault: the
+  travellers of a Monday were on the flight of the Tuesday, and on a
+  flight that is off on a Tuesday the cabin had their seats and no seat
+  of its own. The book of a day now goes whole at its end in a world
+  with the calendar too (`booksGo`), at the turn of the UTC day and at
+  the turn of a carrier's own day, which took no book at all in a world
+  with no fill. See "The book at the end of a day" in
+  [laws-cabin.md](laws-cabin.md).
+- **Law L14 had 1 key for the cabins of 2 dates of a flight.** Fixed on
+  1 January 2027. The inventory has a count for each date of a flight.
+  The law named a cabin by its flight, its airport and its compartment.
+  A flight with seats sold on 2 dates, as the flight out of 1 traveller
+  and the flight home of another, was 1 cabin with the count of 1 of
+  the dates, and the order of a map said which. The books of the date
+  that the world flies were held against it: a live world had "the
+  books hold 2 seats of the cabin and the count has 1" for a cabin that
+  was sold to its books. The key has the date now, the books of a date
+  are held against the count of that date, and a breach of a cabin of
+  another date names the date.
 
 ## Open: the day and its clock
 
@@ -3099,6 +3142,27 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   the simulator chains, and a chain can have flights for 2 carriers.
   Those flights stay with the regional carrier. The schedule file that
   the world writes does not say who flies a regional flight.
+- **For about 1 second of a turn of the UTC day, a cabin can have the
+  bookings of the day before and the seats of the new day.** Found by
+  reading on 1 January 2027, not measured. The turn moves the calendar
+  first (`newDay`). The book goes after it, when the coupon messages of
+  the last doors have their answers. A reading of /invariants.json in
+  that time has a flight that is off on the new day with bookings and
+  no seat. The turn of a carrier's own day takes the book first
+  (`rollCarriers`). In 2 live worlds of 12 carriers the time from the
+  new day to the purge was 0.8 seconds.
+- **A world with no fill and no calendar keeps the travellers of a day
+  in its book on the day after.** Found on 1 January 2027, by a test:
+  3 seats that were sold on a flight are in its book and in its count
+  after 1 midnight, and go at the second. The world flies the same
+  date again, so they are bookings of the flight of the new day. No
+  cabin loses its seats there, and law L14 has no breach. A world with
+  the calendar gives its books up at a turn; this one does not, so a
+  test that turns a day with no fill reads what it did before.
+- **A world with the calendar and no fill that starts again on a
+  database keeps the records of the run before.** Not measured. The
+  start of a world takes the books only when the world writes them
+  again.
 
 ## Open: the schedule by the local clock
 

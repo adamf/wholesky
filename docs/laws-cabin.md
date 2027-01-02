@@ -130,6 +130,30 @@ A cabin whose book is being written, whose flight has left, or whose
 flight is cancelled is not held against its book. The pass that forgets
 flown records takes the bookings of a flight that has left.
 
+A cabin is of 1 date of the wire. The inventory has a count for each
+date of a flight, and the law holds the books of a date against the
+count of that date. A breach of a cabin of another date than the one
+that the carrier flies names the date: "A59 of 08FEB from AJA, cabin
+Y". The flight of a later date has not left and is not cancelled: the
+plan of the day is about the date that the carrier flies.
+
+### The book at the end of a day
+
+The world flies 1 date of the wire again and again. With the calendar,
+each date of the wire is the day after at a turn: the cabin of a date
+is the cabin of another day of the week, with the seats of that day. A
+place that stayed in the book would be a place on a flight of another
+day, and on a day on which the flight is off the cabin would have
+bookings and no seat.
+
+So the book of a day goes whole at its end, and the count with it, in
+a world that writes its books again and in a world with the calendar
+(`booksGo` in `internal/sim/opday.go`). The turn of the UTC day and the
+turn of a carrier's own day ask that 1 function. A world with no fill
+and no calendar keeps a record for 1 day more: no cabin loses its seats
+there. Step 4 of [the calendar](the-calendar.md) takes the rule away:
+a date of the wire is then 1 day for good.
+
 ### 1 count for a flight that 2 carriers sell
 
 The sale of a partner's flight is a free flow: the carrier that sells
