@@ -442,6 +442,7 @@ func Compile(opts CompileOptions) (*Manifest, error) {
 		// and each aircraft has its cabins beside it.
 		m.Layouts = LayoutsByCarrier
 		m.Lines = LinesByWeek
+		m.Follows, m.Positions = followLines(flights, apts)
 		m.FitCabins()
 	}
 	return m, nil

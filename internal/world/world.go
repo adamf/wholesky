@@ -174,6 +174,17 @@ type Manifest struct {
 	// compiler writes it for a schedule by the local clock.
 	Lines string `json:"lines,omitempty"`
 
+	// Follows is the line that an aircraft flies after a line, for each
+	// line whose aircraft does not go on with the next line of the same
+	// tail (follow.go). A line is the legs of 1 tail on 1 day of the
+	// week, and its key is LineKey: WLH173/2 is the line of the tail
+	// WLH173 on a Tuesday. Positions is the empty legs of the nights: an
+	// aircraft whose next line begins at another airport than its line
+	// ended goes there with no seat for sale. The compiler writes both
+	// for a schedule by the local clock.
+	Follows   map[string]string `json:"follows,omitempty"`
+	Positions []Position        `json:"positions,omitempty"`
+
 	Airports []Airport `json:"airports"`
 	Carriers []Carrier `json:"carriers"`
 	Flights  []Flight  `json:"flights"`

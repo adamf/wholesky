@@ -331,6 +331,24 @@ func TestTheLinesOfALowCostCarrierAreTheAircraftThatWereSeen(t *testing.T) {
 	if got := LineLaws(m); len(got) != 0 {
 		t.Errorf("the schedule has %d violations of the laws, and the first is %s", len(got), got[0])
 	}
+	// An aircraft goes from line to line (follow.go), and each line of
+	// the week is in a chain that closes.
+	chains, broken := m.Airframes()
+	aircraft := m.Aircraft()
+	t.Logf("%d chains, %d lines that follow another tail, %d empty legs; aircraft %v", len(chains), len(m.Follows), len(m.Positions), map[string]int{"FR": aircraft["FR"], "U2": aircraft["U2"], "W6": aircraft["W6"], "LH": aircraft["LH"], "BA": aircraft["BA"], "AF": aircraft["AF"]})
+	if len(broken) != 0 || len(m.Follows) != 6817 || len(m.Positions) != 742 || len(chains) != 4186 {
+		t.Errorf("%d lines are in no chain that closes; %d lines follow another tail, with %d empty legs in %d chains, want none, 6,817, 742 and 4,186", len(broken), len(m.Follows), len(m.Positions), len(chains))
+	}
+	// The aircraft of a carrier are the weeks of its chains. Ryanair has
+	// 694 for its 694 tails, easyJet 328 for 329 and Wizz Air 237 for
+	// 238. A carrier with a hub has more aircraft than tails in this
+	// schedule of Europe alone, which has no flight of it to another
+	// continent: Lufthansa 236 for 224.
+	for code, want := range map[string]int{"FR": 694, "U2": 328, "W6": 237, "LH": 236, "BA": 194, "AF": 150} {
+		if aircraft[code] != want {
+			t.Errorf("%s has %d aircraft, want %d", code, aircraft[code], want)
+		}
+	}
 	// The manifest says that its lines are by the day of the week. The
 	// day on which each flight flies is no day of these aircraft: with
 	// the days taken off each flight, the aircraft break L1 and L2.

@@ -3094,6 +3094,21 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   take away the flights that the ban of Frankfurt cancels on a flown
   day: a Monday of 8 carriers had 9 before it and 7 after it, and 5 of
   the 7 were 71 to 232 minutes late at the gate for other causes.
+- **An aircraft began the day where it did not end the last one.**
+  **reported.** The owner's sentence is that people and aircraft cannot
+  warp. A line of the schedule is the legs of 1 tail on 1 day, and 55,120
+  of the 184,152 lines of the week by the local clock ended at another
+  airport than the next line of their tail began: 1,658 of Lufthansa's
+  2,290. A flown world of 8 carriers had no breach of L1, because the
+  law was of 1 day. Fixed in the compiler on 2 January 2027
+  (`internal/world/follow.go`): an aircraft flies a chain of lines. A
+  line whose tail's next line begins where it ends keeps its aircraft.
+  The others are joined at each airport first in, first out, after the
+  turn of the schedule, and a line with no aircraft has one by an empty
+  leg. The manifest names the line that follows a line, and the 3,843
+  empty legs of the week. The compiler's laws hold each chain: no line
+  of the week breaks L1, L2 or L3, by day or by night. No flight has
+  another minute. The schedule has 27,322 aircraft for its 27,116 tails.
 
 ## Open: the day and its clock
 
@@ -4016,20 +4031,24 @@ the fixed list, because the world still flies the schedule of before.
   default, and no aircraft breaks a law there, where 343 legs did before
   1 January 2027. The simulator does not read `Manifest.Lines`: a boot
   of such a world with no calendar is to turn it on, or to be refused.
-- **An aircraft of a carrier with a hub begins the day where it did not
-  end the last one.** A line of the schedule is the legs of 1 tail on 1
-  day, and the simulator has an aircraft begin its day where the first
-  leg of its line leaves. 57,631 of the 184,152 lines of the week by the
-  local clock end at another airport than the next line of their tail
-  begins: 1,658 of Lufthansa's 2,290, 5,255 of United's 10,395, and 171
-  of Ryanair's 4,557. Law L1 is held in a day and not over the night, so
-  the report of a flown world has no breach for it. For 50,832 of those
-  lines another line of the same carrier, type and operator begins the
-  next day at that airport, and with the first aircraft in on the first
-  line out 725 have less than 30 minutes: an aircraft of a carrier flies
-  a chain of lines, 1 each day. The manifest has a tail for a flight and
-  no line that follows a line, and the simulator has no aircraft that
-  goes from 1 line to another.
+- **The simulator has an aircraft on the line of its tail.** The
+  manifest of a schedule by the local clock names the line that an
+  aircraft flies after a line (`Manifest.Follows`, `Manifest.Positions`),
+  and the compiler's laws hold each night of the week. The simulator
+  does not read them yet: it has an aircraft begin its day where the
+  first leg of its tail leaves, and its law L1 is of 1 day.
+- **549 aircraft a night fly an empty leg.** The schedule by the local
+  clock has 3,843 empty legs in the week, for the lines that end at an
+  airport where fewer lines of their carrier, type and operator begin
+  than end. Most are of carriers with the routes of the 2014 file, which
+  has some routes in 1 direction: Saudia 34 a night, Wideroe 23,
+  Ethiopian 22 and Condor 19. Ryanair has 3 a night, Lufthansa 4 and
+  United none. The mean empty leg is 1,552 km, and 859 of the week are
+  over 2,000 km. No carrier plans such a leg: the fault is in the routes.
+- **A chain of lines has no maintenance in it.** An aircraft goes on
+  with the line that it reaches first, and the longest chain takes 156
+  weeks. A carrier's planner puts each aircraft through a station each
+  few days, and the chains do not.
 
 ## Open: cancellations and recovery
 

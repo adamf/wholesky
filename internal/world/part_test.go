@@ -37,6 +37,9 @@ func TestAPartOfAManifestKeepsHowItIsRead(t *testing.T) {
 			f.Set(reflect.MakeSlice(f.Type(), 1, 1))
 		case reflect.Ptr:
 			f.Set(reflect.New(f.Type().Elem()))
+		case reflect.Map:
+			f.Set(reflect.MakeMap(f.Type()))
+			f.SetMapIndex(reflect.ValueOf("x"), reflect.ValueOf("y"))
 		case reflect.Struct:
 			if _, ok := f.Interface().(time.Time); ok {
 				f.Set(reflect.ValueOf(time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC)))

@@ -3458,6 +3458,43 @@ it. WestJet and Transavia France fly more legs a day in the schedule
 than their aircraft flew, and Ryanair, Wizz Air and Eurowings fewer:
 the rule fills the day of each carrier's aircraft in the same way.
 
+**The night between 2 lines.** A line is the legs of 1 tail on 1 day of
+the week, and an aircraft does not fly the same line each day: it flies
+a chain of lines that closes after some weeks
+(`internal/world/follow.go`). In the file of the flown flights 98 in 100
+of the pairs of flights that an aircraft of Ryanair flew 1 after the
+other join at 1 airport, and 97.5 in 100 of easyJet's. The compiler has
+3 rules, for the lines of 1 carrier, 1 type and 1 operator.
+
+- A line whose tail's next line begins where it ends keeps its aircraft.
+- The other lines of an airport are joined first in, first out: the
+  aircraft that came in first goes out first, after the turn of the
+  schedule. The airport has the fewest aircraft on the ground with which
+  each line has one. No flight has another minute.
+- An airport at which more lines end than begin in the week has
+  aircraft with no line. Each line with no aircraft has the one that
+  waits the least for it, by an empty leg with no seat for sale.
+
+The manifest names the line that follows a line (`follows`) and the
+empty legs (`positions`). 55,120 of the 184,152 lines of the week follow
+another tail, and the week has 3,843 empty legs: 549 a night. The
+aircraft of a carrier are the weeks of its chains.
+
+| Carrier | Tails | Aircraft | Aircraft in the tables | Empty legs a week |
+| --- | --- | --- | --- | --- |
+| Ryanair | 694 | 694 | 647 | 21 |
+| easyJet | 346 | 346 | 366 | 7 |
+| Wizz Air | 254 | 253 | 226 | 42 |
+| Lufthansa | 340 | 336 | 364 | 28 |
+| Air France | 274 | 264 | 282 | 21 |
+| British Airways | 319 | 313 | 299 | 21 |
+| Emirates | 254 | 241 | 264 | 21 |
+| Air Canada | 395 | 396 | 333 | 14 |
+| United | 1,531 | 1,510 | not in the tables | 0 |
+| American | 1,730 | 1,715 | not in the tables | 70 |
+| Saudia | 262 | 305 | not in the tables | 238 |
+| World | 27,116 | 27,322 | | 3,843 |
+
 **The room before a ban.** The schedule by the local clock plans a
 flight to the minute at which a night ban begins at Frankfurt, Hamburg,
 Duesseldorf and Zurich: the rule of each has the hours of a planned

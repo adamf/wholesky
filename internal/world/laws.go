@@ -2,6 +2,7 @@ package world
 
 import (
 	"sort"
+	"strconv"
 
 	"github.com/adamf/wholesky/internal/equipment"
 	"github.com/adamf/wholesky/internal/laws"
@@ -146,6 +147,9 @@ func leastTurn(before, next Flight) int {
 // those that fly on it. A violation that 2 days have is in the answer 1
 // time.
 func LineLaws(m *Manifest) []laws.Violation {
+	if m.Lines == LinesByWeek {
+		return weekLaws(m)
+	}
 	leg := func(f Flight, turn int) laws.Leg {
 		return laws.Leg{
 			ID: legID(f), Ferry: f.Ferry, Aircraft: f.Tail,
@@ -234,4 +238,103 @@ func LawCount(found []laws.Violation) (by map[laws.Law]int, subjects int) {
 		seen[v.Subject] = true
 	}
 	return by, len(seen)
+}
+
+// weekLaws holds a manifest whose lines are by the day of the week to
+// laws L1 to L3, over each day and each night of the week.
+//
+// An aircraft of such a manifest flies a chain of lines (follow.go). The
+// legs of a chain are the legs of 1 aircraft, each at its minute from
+// the first leg of the chain, and the first leg is there a second time
+// at the end: the chain closes. laws.Lines holds those legs. So a line
+// that begins at another airport than the line before it ended breaks
+// L1, and a line that leaves before the aircraft is in and through its
+// least turn breaks L2. An empty leg of a night (Position) is a leg of
+// the chain. The subject of such a violation is the first line of the
+// chain.
+//
+// A line that no aircraft flies next, or that 2 aircraft fly next,
+// breaks L1: the subject is the line.
+func weekLaws(m *Manifest) []laws.Violation {
+	lines, at := weekLines(m.Flights)
+	m.linkLines(lines, at)
+	var found []laws.Violation
+	var legs []laws.Leg
+	for _, f := range m.Flights {
+		if f.Tail == "" && flown(f) {
+			legs = append(legs, laws.Leg{ID: legID(f), From: f.From, To: endOf(f), SchedDep: outAt(f), SchedArr: inAt(f), MinBlock: leastBlock(f.Equipment, f.KM)})
+		}
+	}
+	before := make([]int, len(lines))
+	for i := range lines {
+		if n := lines[i].next; n >= 0 {
+			before[n]++
+		}
+	}
+	for i := range lines {
+		key := LineKey(lines[i].tail, lines[i].day)
+		switch {
+		case lines[i].next < 0:
+			found = append(found, laws.Violation{Law: laws.Place, Subject: key, Text: "the aircraft of the line " + key + " has no line after it: the manifest names a line that it does not have"})
+		case before[i] == 0:
+			found = append(found, laws.Violation{Law: laws.Place, Subject: key, Text: "no aircraft has the line " + key + " as its next line"})
+		case before[i] > 1:
+			found = append(found, laws.Violation{Law: laws.Place, Subject: key, Text: strconv.Itoa(before[i]) + " aircraft have the line " + key + " as their next line"})
+		}
+	}
+	seen := make([]bool, len(lines))
+	for i := range lines {
+		if seen[i] || lines[i].next < 0 {
+			continue
+		}
+		name := LineKey(lines[i].tail, lines[i].day)
+		t := 0
+		var last *Flight
+		add := func(f Flight, day int, at int, again bool) {
+			id := legID(f) + "." + string(rune('1'+day))
+			if again {
+				id += " again"
+			}
+			turn := 0
+			if last != nil {
+				turn = leastTurn(*last, f)
+			}
+			legs = append(legs, laws.Leg{ID: id, Aircraft: name, From: f.From, To: f.To, SchedDep: at, SchedArr: at + f.ArrMin - f.DepMin, Turn: turn, MinBlock: leastBlock(f.Equipment, f.KM)})
+		}
+		j := i
+		for !seen[j] {
+			seen[j] = true
+			l := &lines[j]
+			first := m.Flights[l.legs[0]]
+			for _, k := range l.legs {
+				f := m.Flights[k]
+				add(f, l.day, t+f.DepMin-first.DepMin, false)
+				last = &m.Flights[k]
+			}
+			if p := l.ferry; p != nil {
+				// The empty leg leaves when the turn of the schedule ends.
+				empty := Flight{Carrier: last.Carrier, Number: "position", From: p.From, To: p.To, BlockMin: p.BlockMin, KM: p.KM, Equipment: last.Equipment, Seats: last.Seats}
+				at := t + last.ArrMin - first.DepMin + ScheduledTurn(last.Equipment, last.Seats, equipment.ModelOf(last.Carrier), max(last.KM, p.KM))
+				empty.DepMin, empty.ArrMin = at, at+p.BlockMin
+				legs = append(legs, laws.Leg{ID: "the empty leg after " + LineKey(l.tail, l.day), Ferry: true, Aircraft: name, From: p.From, To: p.To, SchedDep: at, SchedArr: at + p.BlockMin, Turn: leastTurn(*last, empty), MinBlock: leastBlock(last.Equipment, p.KM)})
+				last = &empty
+			}
+			t += l.gap
+			if j = l.next; j < 0 {
+				break
+			}
+		}
+		// The chain closes when the walk is at its first line again.
+		if j == i {
+			add(m.Flights[lines[i].legs[0]], lines[i].day, t, true)
+		}
+	}
+	found = append(found, laws.Lines(legs)...)
+	sort.SliceStable(found, func(a, b int) bool {
+		if found[a].Law != found[b].Law {
+			return found[a].Law < found[b].Law
+		}
+		return found[a].Subject < found[b].Subject
+	})
+	return found
 }
