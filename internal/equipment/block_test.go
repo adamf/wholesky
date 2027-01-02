@@ -71,3 +71,36 @@ func TestTheBlockOfAScheduleIsNotUnderTheLeast(t *testing.T) {
 		}
 	}
 }
+
+// A schedule takes the block of a source that has one, and is never under
+// the least. The 787-9 over 6,000 km has 435 minutes at the least. A table
+// of the record that has 480 minutes for it gives 480. A table that has
+// 70 minutes for the ATR 72 from LTN to BFS is under the least of 78: the
+// block is 78. A table with no figure for the E75 leaves the allowance of
+// the model: 59 + 14 = 73.
+func TestTheBlockOfAScheduleFromASource(t *testing.T) {
+	table := func(code string, seats, km int) (int, bool) {
+		switch code {
+		case "789":
+			return 480, true
+		case "AT7":
+			return 70, true
+		}
+		return 0, false
+	}
+	for _, c := range []struct {
+		code      string
+		seats, km int
+		want      int
+	}{{"789", 290, 6000, 480}, {"AT7", 70, 496, 78}, {"E75", 76, 540, 73}} {
+		if got := ScheduledBlockBy(c.code, c.seats, c.km, table); got != c.want {
+			t.Errorf("%s over %d km with the table: %d minutes, want %d", c.code, c.km, got, c.want)
+		}
+	}
+	if got := ScheduledBlockBy("789", 290, 0, table); got != 0 {
+		t.Errorf("a leg with no distance has %d minutes from the table", got)
+	}
+	if ScheduledBlockBy("320", 150, 400, nil) != ScheduledBlock("320", 150, 400) {
+		t.Error("with no source the block is not that of the model")
+	}
+}

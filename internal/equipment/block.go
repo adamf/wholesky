@@ -106,12 +106,35 @@ func Allowance(km int) int {
 	return 24
 }
 
-// ScheduledBlock is the block of a schedule for a type over a distance:
-// the least block and the allowance. It is never under the least block.
+// BlockSource gives the block that carriers schedule for a type over a
+// distance, in minutes from gate to gate, and says no when it has no
+// figure for them. A table of the record is such a source: the ramp
+// minutes of the flown flights of a type, over the distance.
+type BlockSource func(code string, seats, km int) (minutes int, ok bool)
+
+// ScheduledBlock is the block of a schedule for a type over a distance,
+// with the allowance of the model: the least block and Allowance. It is
+// never under the least block.
 func ScheduledBlock(code string, seats, km int) int {
+	return ScheduledBlockBy(code, seats, km, nil)
+}
+
+// ScheduledBlockBy is the block of a schedule for a type over a distance,
+// with the figure of a source where the source has one. The figure of a
+// source that is under the least block is not taken: the block is then
+// the least block, and no allowance is put on a figure of the record.
+// With no source, or no figure, the block is the least block and the
+// allowance of the model. It is never under the least block, and 0 when
+// the type or the distance is not known.
+func ScheduledBlockBy(code string, seats, km int, from BlockSource) int {
 	least := LeastBlock(code, seats, km)
 	if least == 0 {
 		return 0
+	}
+	if from != nil {
+		if minutes, ok := from(code, seats, km); ok {
+			return max(minutes, least)
+		}
 	}
 	return least + Allowance(km)
 }
