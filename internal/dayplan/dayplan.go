@@ -38,6 +38,13 @@ type Flight struct {
 	// carrier's), the slot's (ATFM) and the inbound aircraft's.
 	DepDelay, ArrDelay      int
 	Own, ATFM, LateAircraft int
+	// Drawn is the minutes of Own that the day drew for the flight, and
+	// DrawnCause the cause that the day drew with them (DrawnCarrier and
+	// the others). The other minutes of Own are those that the carrier
+	// decided: a wait for passengers, a new time. A flight of a recorded
+	// day has no drawn minutes.
+	Drawn      int
+	DrawnCause string
 	// LateCrew is the minutes that the flight waits at its gate for its
 	// crew, which comes off a late flight of another aircraft. They are
 	// part of the departure delay. See pairing.go.
@@ -414,6 +421,8 @@ type Plan struct {
 	// of each flight's own: Options.OnTime.
 	calm   bool
 	onTime bool
+	// drawCause is Options.DrawCause, kept for a plan that is built again.
+	drawCause func(world.Flight, time.Time) string
 	// taxi, when not nil, is each airport's taxi times in place of
 	// airport.Taxi: Options.Taxi.
 	taxi func(iata string, departuresPerDay int) (out, in int)
@@ -564,6 +573,46 @@ const (
 )
 
 // Build computes the day.
+// The causes that a day draws with the delay of a flight: the 4 causes
+// of the on-time record of the United States that are not the late
+// aircraft (14 CFR 234.4). The air system's is weather that is not
+// extreme, the operations of an airport, heavy traffic and air traffic
+// control.
+const (
+	DrawnCarrier   = "carrier"
+	DrawnAirSystem = "air system"
+	DrawnWeather   = "weather"
+	DrawnSecurity  = "security"
+)
+
+// OwnBy is the minutes of a flight's own delay and of its slot by who
+// controls their cause: the carrier, the weather, and the air system
+// with security. The drawn minutes have the cause that the day drew, and
+// the carrier's when it drew none. The minutes of Own beyond the drawn
+// ones are the carrier's. A slot is the weather's when its regulation is
+// for weather, and else the air system's.
+func (f Flight) OwnBy() (carrier, weather, airSystem int) {
+	own := max(f.Own, 0)
+	drawn := min(own, max(f.Drawn, 0))
+	switch f.DrawnCause {
+	case DrawnWeather:
+		weather += drawn
+	case DrawnAirSystem, DrawnSecurity:
+		airSystem += drawn
+	default:
+		carrier += drawn
+	}
+	carrier += own - drawn
+	if f.ATFM > 0 {
+		if f.Cause != nil && strings.HasPrefix(f.Cause.String(), "W") {
+			weather += f.ATFM
+		} else {
+			airSystem += f.ATFM
+		}
+	}
+	return carrier, weather, airSystem
+}
+
 func Build(m *world.Manifest, day time.Time, own Own) *Plan {
 	return BuildWith(m, day, own, Options{})
 }
@@ -571,7 +620,7 @@ func Build(m *world.Manifest, day time.Time, own Own) *Plan {
 // BuildWith computes the day with a scenario's weather, ground stops and
 // cancellations in place of the drawn ones, and a crew roster.
 func BuildWith(m *world.Manifest, day time.Time, own Own, opts Options) *Plan {
-	p := &Plan{Day: day, Calendar: opts.Calendar, rotDay: opts.Calendar, Replay: m.Replay != nil, Flights: map[string]*Flight{}, Staff: opts.Staff, MinTurn: opts.MinTurn, released: map[string]bool{}, ready: map[string]bool{},
+	p := &Plan{Day: day, Calendar: opts.Calendar, rotDay: opts.Calendar, Replay: m.Replay != nil, Flights: map[string]*Flight{}, drawCause: opts.DrawCause, Staff: opts.Staff, MinTurn: opts.MinTurn, released: map[string]bool{}, ready: map[string]bool{},
 		starts: opts.Starts, left: map[string]leftAt{}, checks: opts.Checks, noAirports: opts.NoAirports, calm: opts.Calm, onTime: opts.OnTime, taxi: opts.Taxi,
 		climate: opts.Climate, iceHold: copySet(opts.DeIceHold)}
 	p.calNow.Store(&opts.Calendar)
@@ -600,6 +649,9 @@ func BuildWith(m *world.Manifest, day time.Time, own Own, opts Options) *Plan {
 		} else if own != nil {
 			pf.Own, pf.ArrDelay = own(f, p.od.Date(f.Carrier, day))
 			pf.DepDelay, pf.Recover = pf.Own, pf.Own-pf.ArrDelay
+			if pf.Drawn = max(pf.Own, 0); pf.Drawn > 0 && opts.DrawCause != nil {
+				pf.DrawnCause = opts.DrawCause(f, p.od.Date(f.Carrier, day))
+			}
 		}
 		if reason, ok := opts.Cancel[Key(f)]; ok && !pf.Cancelled {
 			pf.Cancelled, pf.Code, pf.Reason = true, "A", reason

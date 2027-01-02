@@ -46,6 +46,9 @@ type Model struct {
 	Now int
 	// Own is the world's own-delay model; nil for none.
 	Own dayplan.Own
+	// DrawCause is the cause that the day draws with a flight's delay
+	// (dayplan.Options.DrawCause).
+	DrawCause func(world.Flight, time.Time) string
 	// Roster is the carrier's crew as the day starts; each play staffs
 	// its own copy. Nil plays the day with any crew and hub reserves.
 	Roster *workforce.Workforce
@@ -345,7 +348,7 @@ func (m *Model) Play(r Realisation, d Decided) Impact {
 	// A projection is of the weather, the crews and the policy. It finds no
 	// defect: the model does not have the open defects of the day, and the
 	// defects of a first day are not those.
-	opts := dayplan.Options{Weather: cells, GroundStops: stops, Cancel: all, Calendar: m.Calendar, NoDefects: true}
+	opts := dayplan.Options{Weather: cells, GroundStops: stops, Cancel: all, Calendar: m.Calendar, NoDefects: true, DrawCause: m.DrawCause}
 	if m.DeIceHold {
 		opts.DeIceHold = map[string]bool{m.Carrier: true}
 	}
@@ -434,8 +437,11 @@ func (m *Model) price(plan *dayplan.Plan, roster *workforce.Workforce) Impact {
 		if fate.Reserve {
 			reserve = dayplan.ReserveCall
 		}
-		if fate.ATFM > 0 && fate.ATFM >= max(fate.Own, reserve) {
-			if fate.Cause != nil && strings.HasPrefix(fate.Cause.String(), "W") {
+		// The minutes of the flight's own and of its slot, with the cause
+		// that the day drew for the drawn ones (dayplan.Flight.OwnBy).
+		own, weather, airSystem := fate.OwnBy()
+		if outside := weather + airSystem; outside > 0 && outside >= max(own, reserve) {
+			if weather >= airSystem {
 				return rights.Weather
 			}
 			return rights.ATC

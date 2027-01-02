@@ -105,6 +105,24 @@ func TestAPassengerWhoMissesAConnectionIsOwedOnce(t *testing.T) {
 	day := s.BookingDate
 	wire := strings.ToUpper(day.Format("02Jan"))
 	s.clock.Sync(time.Now(), 430, 0)
+	// The plan of the world has the cause that the day drew with each
+	// drawn delay, and it is the draw of the flight and the date.
+	drawnLate := 0
+	for _, fs := range s.Flights {
+		for _, f := range fs {
+			switch a := s.fate.Of(f); {
+			case a.Drawn > 0 && a.DrawnCause != drawCause(f, s.dateOf(f.Carrier)):
+				t.Errorf("%s is drawn %d minutes late with the cause %q, and the draw of the day has %q", flightName(f), a.Drawn, a.DrawnCause, drawCause(f, s.dateOf(f.Carrier)))
+			case a.Drawn > 0:
+				drawnLate++
+			case a.DrawnCause != "":
+				t.Errorf("%s has no drawn minutes and the cause %q", flightName(f), a.DrawnCause)
+			}
+		}
+	}
+	if drawnLate == 0 {
+		t.Error("the day draws no flight of the 15 late: the test needs 1")
+	}
 	by := map[string]world.Flight{}
 	for _, fs := range s.Flights {
 		for _, f := range fs {
@@ -237,6 +255,14 @@ func TestAPassengerWhoMissesAConnectionIsOwedOnce(t *testing.T) {
 			}
 		}
 	}
+	lines := func(what string, want [3]int64) {
+		t.Helper()
+		for i, code := range codes {
+			if got := w.scoreAt(code, 900).Costs["passenger rights"]; got != want[i] {
+				t.Errorf("%s, %s: the line passenger rights is %d cents, want %d", code, what, got, want[i])
+			}
+		}
+	}
 	owedFor("0100 on time", 0, [3]int64{1500, 0, 0})
 	owedFor("0100 late by 20 minutes, which is less than the room", 20, [3]int64{1500, 0, 0})
 	owedFor("0100 late by 180 minutes for the carrier's cause", 180, [3]int64{44700, 52600, 1500})
@@ -273,14 +299,6 @@ func TestAPassengerWhoMissesAConnectionIsOwedOnce(t *testing.T) {
 			})
 		}
 	}
-	lines := func(what string, want [3]int64) {
-		t.Helper()
-		for i, code := range codes {
-			if got := w.scoreAt(code, 900).Costs["passenger rights"]; got != want[i] {
-				t.Errorf("%s, %s: the line passenger rights is %d cents, want %d", code, what, got, want[i])
-			}
-		}
-	}
 	owedFor("0100 late by 180 minutes for its aircraft, which a slot held 2 legs before", 180, [3]int64{1500, 0, 0})
 	lines("a slot on 0050", [3]int64{60000, 0, 0})
 	// The same with 180 minutes of the carrier's own on 0050.
@@ -300,6 +318,51 @@ func TestAPassengerWhoMissesAConnectionIsOwedOnce(t *testing.T) {
 			s.fate.Update(by[code+n], func(pf *dayplan.Flight) { *pf = dayplan.Flight{Duty: pf.Duty} })
 		}
 	}
+	// The delay that the day draws has a cause (dayplan.Flight.DrawnCause).
+	// 0100 is drawn 180 minutes late. For the air system, for weather and
+	// for security, Regulation 261 owes the meal to each passenger and the
+	// other 2 laws owe nothing: the lines are 60,000, 0 and 0, and a
+	// passenger who misses 0200 is owed 1,500, 0 and 0. For the carrier's
+	// cause, and for a draw with no cause, the passenger is owed 44,700,
+	// 52,600 and 1,500, and the lines are those of the carrier's own delay.
+	drawn := func(minutes, of int, cause string) {
+		for _, code := range codes {
+			s.fate.Update(by[code+"0100"], func(pf *dayplan.Flight) {
+				*pf = dayplan.Flight{Duty: pf.Duty, Own: minutes, Drawn: of, DrawnCause: cause, DepDelay: minutes, ArrDelay: minutes}
+			})
+		}
+	}
+	for _, cause := range []string{dayplan.DrawnAirSystem, dayplan.DrawnWeather, dayplan.DrawnSecurity} {
+		drawn(180, 180, cause)
+		owedFor("0100 drawn 180 minutes late for "+cause, 180, [3]int64{1500, 0, 0})
+		lines("0100 drawn late for "+cause, [3]int64{60000, 0, 0})
+	}
+	for _, cause := range []string{dayplan.DrawnCarrier, ""} {
+		drawn(180, 180, cause)
+		owedFor("0100 drawn 180 minutes late for the carrier's cause "+cause, 180, [3]int64{44700, 52600, 1500})
+		lines("0100 drawn late for the carrier's cause "+cause, [3]int64{1415400, 1534600, 60000})
+	}
+	// A flight that is drawn 60 minutes late owes nothing for itself under
+	// each law, for each cause. A drawn delay of 85 minutes is more than
+	// the room of each of the 3 connections, which is 70 minutes at the
+	// most: the passenger who misses 0200 is owed by the cause.
+	for _, cause := range []string{dayplan.DrawnAirSystem, dayplan.DrawnCarrier} {
+		drawn(60, 60, cause)
+		for _, code := range codes {
+			if o := s.owed(by[code+"0100"], s.fate.Of(by[code+"0100"]), false); o.Compensation != 0 || o.Care != 0 {
+				t.Errorf("%s: a flight 60 minutes late for the cause %s owes %d cents of compensation and %d of care, want none", code, cause, o.Compensation, o.Care)
+			}
+		}
+	}
+	drawn(85, 85, dayplan.DrawnAirSystem)
+	owedFor("0100 drawn 85 minutes late for the air system", 85, [3]int64{1500, 0, 0})
+	drawn(85, 85, dayplan.DrawnCarrier)
+	owedFor("0100 drawn 85 minutes late for the carrier's cause", 85, [3]int64{44700, 52600, 1500})
+	// The carrier gives 0100 a new time, 180 minutes late, of which 60 are
+	// the draw's for the air system: 120 minutes are the carrier's own,
+	// and the cause is the carrier's.
+	drawn(180, 60, dayplan.DrawnAirSystem)
+	owedFor("0100 180 minutes late by the carrier's new time, 60 of them drawn for the air system", 180, [3]int64{44700, 52600, 1500})
 	// 0100 is 180 minutes late for a slot of air traffic control. The
 	// carrier did not control the cause. Regulation 261 owes the meal to
 	// each of the 40 passengers and no compensation: 60,000 cents. The

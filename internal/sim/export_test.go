@@ -633,7 +633,9 @@ func TestTheCausesOfADelay(t *testing.T) {
 		// A part below 0 is no part.
 		"a part below 0": {dayplan.Flight{ArrDelay: 30, Own: -10, Queue: 10, LateAircraft: 20}, 0, 10, 20},
 	} {
-		if carrier, nas, late := delayCauses(c.fate); carrier != c.carrier || nas != c.nas || late != c.late || carrier+nas+late != max(c.fate.ArrDelay, 0) {
+		if carrier, weather, nas, security, late := delayCauses(c.fate); weather != 0 || security != 0 {
+			t.Errorf("%s: %d minutes of weather and %d of security with no drawn cause, want none", name, weather, security)
+		} else if carrier != c.carrier || nas != c.nas || late != c.late || carrier+nas+late != max(c.fate.ArrDelay, 0) {
 			t.Errorf("%s: the causes are %d the carrier's, %d the National Aviation System's and %d the late aircraft's; want %d, %d and %d", name, carrier, nas, late, c.carrier, c.nas, c.late)
 		}
 	}
@@ -652,6 +654,27 @@ func TestTheCausesOfADelay(t *testing.T) {
 	} {
 		if got := cancellationCode(c.fate); got != c.want {
 			t.Errorf("%s: the code is %q, want %q", name, got, c.want)
+		}
+	}
+}
+
+// The export has the drawn minutes of a delay under the cause that the
+// day drew: weather, the National Aviation System for the air system,
+// security, and the carrier. The carrier's new time is the carrier's.
+func TestTheExportHasTheDrawnCause(t *testing.T) {
+	for _, c := range []struct {
+		fate dayplan.Flight
+		want [5]int
+	}{
+		{dayplan.Flight{ArrDelay: 60, Own: 60, Drawn: 60, DrawnCause: dayplan.DrawnWeather}, [5]int{0, 60, 0, 0, 0}},
+		{dayplan.Flight{ArrDelay: 60, Own: 60, Drawn: 60, DrawnCause: dayplan.DrawnAirSystem}, [5]int{0, 0, 60, 0, 0}},
+		{dayplan.Flight{ArrDelay: 60, Own: 60, Drawn: 60, DrawnCause: dayplan.DrawnSecurity}, [5]int{0, 0, 0, 60, 0}},
+		{dayplan.Flight{ArrDelay: 60, Own: 60, Drawn: 60, DrawnCause: dayplan.DrawnCarrier}, [5]int{60, 0, 0, 0, 0}},
+		{dayplan.Flight{ArrDelay: 90, Own: 90, Drawn: 60, DrawnCause: dayplan.DrawnAirSystem}, [5]int{30, 0, 60, 0, 0}},
+		{dayplan.Flight{ArrDelay: 90, Own: 60, Drawn: 60, DrawnCause: dayplan.DrawnWeather, LateAircraft: 30}, [5]int{0, 60, 0, 0, 30}},
+	} {
+		if a, b, d, e, f := delayCauses(c.fate); [5]int{a, b, d, e, f} != c.want {
+			t.Errorf("%+v: the carrier %d, weather %d, the system %d, security %d, the late aircraft %d; want %v", c.fate, a, b, d, e, f, c.want)
 		}
 	}
 }

@@ -106,6 +106,10 @@ func TestADelayHasTheCauseOfTheEventThatBeganIt(t *testing.T) {
 	set(dayplan.Flight{}, dayplan.Flight{}, dayplan.Flight{LateCrew: 90, DepDelay: 90, ArrDelay: 90})
 	fates[dayplan.Key(nine)] = slot(90, 0)
 	check("a crew off ZZ9, which a slot held", rights.Carrier, rights.ATC, rights.ATC)
+	// The wait at the gate for the work on a defect is the carrier's: 50
+	// minutes of it are more than a slot of 40.
+	set(dayplan.Flight{}, dayplan.Flight{}, dayplan.Flight{Fix: 50, ATFM: 40, DepDelay: 90, ArrDelay: 90})
+	check("a slot of 40 minutes and 50 for a defect", rights.Carrier, rights.Carrier, rights.Carrier)
 	// A cancelled flight has the cause of its cancellation.
 	set(slot(90, 0), late(90), dayplan.Flight{Cancelled: true, Code: "A", Reason: "crew: no crew", LateAircraft: 90})
 	check("ZZ3 cancelled for its crew", rights.Crew, rights.Crew, rights.Crew)

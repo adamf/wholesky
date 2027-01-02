@@ -195,7 +195,7 @@ func newNOCDesk(opts Options) *nocDesk {
 // record, because a record's delays would not move for any weather.
 func (s *Sim) nocModel(code string) (*noc.Model, error) {
 	m := s.Manifest
-	md := &noc.Model{World: m, Carrier: code, Day: s.dateOf(code), Calendar: s.calendarDayOf(code), Own: delayFor, Base: map[string]string{}, Now: max(s.minuteOf(code), 0),
+	md := &noc.Model{World: m, Carrier: code, Day: s.dateOf(code), Calendar: s.calendarDayOf(code), Own: delayFor, DrawCause: drawCause, Base: map[string]string{}, Now: max(s.minuteOf(code), 0),
 		DeIceHold: s.dayPlan(code).DeIceHold(code)}
 	if s.Workforce != nil && s.Workforce.Roster(code) != nil {
 		md.Roster = s.Workforce

@@ -3016,7 +3016,26 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   from weather to the carrier's, and the line passenger rights went from
   2,884.0 to 2,887.4 thousand dollars. The delays of that day are not of
   slots: the entry on the delay that the world draws has the figures.
-
+- **The delay that the world draws for a flight had no cause, and the law
+  read it as the carrier's.** `delayFor` draws the delay of each flight
+  from its number and the date, and the plan kept the minutes as the
+  flight's own. On 30 January 2027, 52,331 of the 67,400 minutes of delay
+  of the 8 carriers of the measure were drawn, and 97 in 100 delayed
+  passengers had the carrier's cause. The day now draws a cause with the
+  delay (`drawCause`), and the plan keeps the drawn minutes and their
+  cause with the flight (`dayplan.Flight`: `Drawn`, `DrawnCause`). The
+  shares are of the minutes of the on-time record of the United States
+  for November 2025 that are not of a late aircraft: the carrier 49.1 in
+  100, the air system 43.1, weather 7.5 and security 0.2 (data/bts,
+  630,188 flights). The minutes of a flight's own beyond the drawn ones
+  are the carrier's: a wait for passengers, a new time. The law, the
+  export and the operations centre's model read the cause. On that day 51
+  in 100 delayed passengers now have a cause of the carrier, where the
+  analysis with Canada's regulations took up to 34 in 100, and 48 in 100
+  missed connections. The line passenger rights of the 8 carriers was
+  2,887.4 thousand dollars and is 1,976.9. For each passenger carried it
+  is 2.84 United States dollars: Air Canada 6.63 where it was 8.25,
+  WestJet 3.20 where it was 5.84, and Canada's analysis has about 2.0.
 ## Open: the day and its clock
 
 - **The tables of 14 days that were made before 25 December 2026 are of
@@ -5073,35 +5092,12 @@ the fixed list, because the world still flies the schedule of before.
   The curve stays until a page has a figure for it. With a scale of
   2.757 minutes, which is a standard deviation of 5, the same draw gives
   4,566 missed and 41 with the arrival on time.
-- **The delay that the world draws for a flight has no cause, and the
-  law reads it as the carrier's.** `delayFor` (internal/sim/sim.go) draws
-  the delay of each flight from its number and the date: 38 flights in 100
-  are late, and 6 in 100 by more than 45 minutes. Its comment calls it the
-  operational noise of a day. The plan keeps the minutes as the flight's
-  own, and the cause of the flight's own minutes is the carrier's. On 30
-  January 2027 the flights of the 8 carriers of the measure had 52,331
-  minutes of their own, 1,047 of a slot, 12,571 of a late aircraft and 111
-  of a late crew. By the event that began them, 98 in 100 minutes were the
-  carrier's, and 97 in 100 delayed passengers had the carrier's cause. So
-  4,382 of the 5,112 missed connections had the carrier's cause. The
-  on-time record of the United States for November 2025 (data/bts) has
-  another split of the minutes of delay: the carrier 29.8 in 100, weather
-  4.6, the air system 26.2, security 0.1 and a late aircraft 39.3. Of the
-  minutes that are not of a late aircraft, 49.1 in 100 are the carrier's.
-  The analysis with Canada's regulations took up to 34 in 100 delayed
-  passengers as delayed by an event under the carrier's control, and
-  about 2.73 Canadian dollars for each passenger segment as the cost to
-  the carriers (Canada Gazette, Part II, 29 May 2019). Air Canada's line
-  passenger rights on that day is 8.25 United States dollars for each
-  passenger carried, and WestJet's 5.84. The cure: the draw gives a delay
-  its cause, in the shares of a record, and the carrier's own minutes are
-  those that the carrier decided: a wait for passengers, a new time, an
-  aircraft that is not ready.
-- **The operations centre's model of a plan reads the cause of a flight's
-  own slot.** `internal/noc/model.go` has its own reading of the cause of
-  a delay, and it does not look back to the leg that brought the aircraft
-  (`internal/sim/cause.go`). The 2 readings differ for a flight that waits
-  for an aircraft which a slot held. The cure: 1 reading, in a package
+- **The operations centre's model of a plan does not look back for the
+  cause of a delay.** `internal/noc/model.go` reads the minutes of a
+  flight's own delay and of its slot with the cause that the day drew
+  (`dayplan.Flight.OwnBy`), as the law does. It does not look back to the
+  leg that brought the aircraft (`internal/sim/cause.go`), and no test
+  holds its reading of a drawn cause. The cure: 1 reading, in a package
   that both can ask.
 - **Some minutes of a delay have no cause in the law's reading.** The
   hold of a night rule, a remote stand, the tower's hold, a de-icing and
@@ -5111,6 +5107,56 @@ the fixed list, because the world still flies the schedule of before.
   guidelines, section 3.3.3): the model asks for the cause of the most
   minutes. Canada's rule for an earlier delay needs that the carrier took
   all reasonable measures: the model does not ask.
+
+- **A movement message gives each delay of a drawn day the code 93.**
+  `internal/host/host.go` sends the delay codes of the record for a flight
+  of a recorded day, and the code 93, the late arrival of the aircraft,
+  for each other delay. The plan has the minutes by cause now. The cure:
+  the codes of the cause, as the manual has them: 81 to 84 and 89 for the
+  air system, 71 to 77 for weather, 85 for security, 93 for a late
+  aircraft, 95 for a crew and 91 for a wait for passengers. Not read:
+  IATA's manual for the codes of the carrier's own causes.
+- **The causes of a drawn delay are those of the United States in each
+  region, and a recorded day has none.** The shares of `drawCause` are of
+  the on-time record of the United States for November 2025. No page with
+  the shares of another region was read: a page of statistics has 46 in
+  100 minutes of delay in Europe as reactionary in 2024, and no split of
+  the rest. A flight of a recorded day has the record's own minutes by
+  cause, and the law reads its delay as the carrier's.
+- **The draw of a delay has the late aircraft in it, and the plan adds
+  the late aircraft again.** `delayFor` has 38 flights in 100 late by 1
+  minute or more, 19.3 by 15 or more, 6.4 by 45 or more and 1.1 by 120 or
+  more. The first 2 are near the delay at the gate of each leg in the
+  on-time record of the United States for November 2025, 34.0 and 19.7,
+  which has the late aircraft in it. The first leg of an aircraft's day
+  waits for no aircraft, and the record has 21.2 first legs in 100 late by
+  1 minute or more, 10.9 by 15 or more, 5.8 by 45 or more and 2.2 by 120
+  or more. The cure is 1 table: 21, 11, 6 and 2 in 100. It was measured
+  on 30 January 2027 with the 8 carriers: the flights come in less than
+  15 minutes late 83.8 times in 100 where they do 77.4 times and the
+  record has 79.6. The line passenger rights goes from 1,976.9 to 3,116.2
+  thousand dollars, because 2 flights in 100 are then drawn 2 hours late
+  or more where 1 is now. 1 test of the simulator holds the draw of now:
+  `TestTheDeskSwapsAnAircraftThatIsDueItsCheck` needs UA1 drawn late on 7
+  days, and with the new table it is on time. The cure waits for that
+  test to name its own delay.
+- **A flight keeps its drawn delay from a day to the next.** `delayFor`
+  moves a flight by 1 place in 100 from a day to the next: a flight that
+  is 2 hours late today was more than 45 minutes late on each of the 5
+  days before. The cause of the draw does not have this fault
+  (`drawCause`).
+- **The draw and the plan both make minutes of the air system and of
+  weather, and the draw has the minutes that a flight loses after the
+  gate.** The plan makes slots, the wait for the runway and the
+  de-icing, and the draw has 43.1 in 100 of its minutes for the air
+  system and 7.5 for weather. In the record the flights that left less
+  than 15 minutes late and came in 15 late have 84.7 in 100 of their
+  minutes for the air system, and they are 8.4 in 100 of the minutes of
+  the record. The cure, when the plan draws the flown time of a leg: the
+  draw at the gate takes the shares of the flights that left 15 minutes
+  late or more, which are 54.5 for the carrier, 36.7 for the air system,
+  8.6 for weather and 0.2 for security, and the minutes after the gate
+  are the air system's.
 
 ## Open: a world on several machines
 

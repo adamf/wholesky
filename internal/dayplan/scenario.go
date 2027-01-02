@@ -14,6 +14,10 @@ import (
 // in place of the drawn ones, flights cancelled before the day runs, and
 // the crew roster that staffs the duties.
 type Options struct {
+	// DrawCause, when not nil, is the cause that the day draws with the
+	// delay of a flight: DrawnCarrier or 1 of the others. The plan asks
+	// it for a flight that the day's draw makes late.
+	DrawCause func(world.Flight, time.Time) string
 	// Weather, when not nil, is the day's weather. A cell with no airports
 	// listed covers every airport with arrivals inside its radius.
 	Weather []Cell
@@ -438,7 +442,7 @@ func (p *Plan) SetCalendar(m *world.Manifest, own Own, day time.Time) {
 // days since its check that checks has, with the date calendar for its
 // day of the week, and as the day dayN of the world.
 func (p *Plan) rebuild(m *world.Manifest, own Own, starts map[string]string, checks map[string]CheckState, calendar time.Time, dayN int) {
-	fresh := BuildWith(m, p.Day, own, Options{Staff: p.Staff, MinTurn: p.MinTurn, Starts: starts, Checks: checks, NoAirports: p.noAirports, Taxi: p.taxi, Calendar: calendar,
+	fresh := BuildWith(m, p.Day, own, Options{DrawCause: p.drawCause, Staff: p.Staff, MinTurn: p.MinTurn, Starts: starts, Checks: checks, NoAirports: p.noAirports, Taxi: p.taxi, Calendar: calendar,
 		Calm: p.calm, OnTime: p.onTime, DayN: dayN, NoDefects: p.noDefects, Defects: p.mxPolicies(), Climate: p.climate, DeIceHold: p.deIceHolds()})
 	p.mu.Lock()
 	// The lines, the stations and the duties are of the legs that fly on

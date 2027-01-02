@@ -765,6 +765,47 @@ traffic control when their minutes are no fewer than the carrier's.
 | A movement message gives the minutes of each delay code. Code 93 is "aircraft rotation, late arrival of aircraft from another flight or previous sector", and code 95 the wait for a crew from another flight | en.wikipedia.org/wiki/IATA_delay_codes. Not read: IATA's manual, AHM 730 and 780 | `dayplan.Flight`: `LateAircraft` and `LateCrew` |
 | The on-time record of the United States has the minutes of a late aircraft as a column of their own, beside the carrier's, the weather's, the air system's and security's | The columns of the record, as `internal/world/replay.go` reads them. Not read: the page of the Bureau of Transportation Statistics that explains them (403) | The model gives those minutes their first cause |
 
+The delay that the day draws for a flight has a cause (`drawCause` in
+`internal/sim/sim.go`). The plan keeps the drawn minutes and their cause
+with the flight (`dayplan.Flight`: `Drawn`, `DrawnCause` and `OwnBy`). The
+cause is 1 of the 4 causes of the on-time record of the United States that
+are not the late aircraft (14 CFR 234.4), in the shares of the record's
+minutes for November 2025 (data/bts, 630,188 flights): the carrier 49.1 in
+100, the air system 43.1, weather 7.5 and security 0.2. With the late
+aircraft the record's minutes are 29.8, 26.2, 4.6 and 0.1, and 39.3 for the
+late aircraft. The draw is of the flight and the date, so a day has the
+same causes in each run. The minutes of a flight's own beyond the drawn
+ones are the carrier's: a wait for passengers, a new time. The model: the
+record of the United States, for each flight of the world. No page with the
+shares of another region was read.
+
+| | The record, each leg | The record, the first leg of an aircraft's day | The draw |
+| --- | --- | --- | --- |
+| Flights that leave late by 1 minute or more, in 100 | 34.0 | 21.2 | 38 |
+| By 15 minutes or more | 19.7 | 10.9 | 19.3 |
+| By 45 minutes or more | 9.9 | 5.8 | 6.4 |
+| By 120 minutes or more | 3.1 | 2.2 | 1.1 |
+| The minutes of a late flight | 46.0 | 48.5 | 29.5 |
+| The minutes of each flight | 15.6 | 10.3 | 11.2 |
+
+The record has each cause, and the late aircraft with them. The draw is
+the part that no mechanism of the plan makes: the plan makes the late
+aircraft, the late crew, the slots, the runway's rate, the de-icing, the
+night rules and the defects. The first leg of an aircraft's day waits for
+no aircraft (153,673 first legs in the record), so its delay is the size
+that the draw is to have. The draw has the sizes of each leg of the record
+for the short delays, and the plan then adds the late aircraft a second
+time: `docs/known-defects.md` has the entry.
+
+The causes of the record are of the delay at the arrival. Of the minutes
+that are not of a late aircraft, the flights that left 15 minutes late or
+more have 54.5 in 100 for the carrier, 36.7 for the air system, 8.6 for
+weather and 0.2 for security. The flights that left less than 15 minutes
+late and came in 15 late have 14.7, 84.7, 0.6 and 0.0: the minutes that a
+flight loses after the gate are the air system's. They are 8.4 in 100 of
+the minutes of the record. The draw has the shares of the 2 together,
+because the plan has no draw of the flown time yet.
+
 An example, which is the test
 `TestADelayHasTheCauseOfTheEventThatBeganIt`. A slot of air traffic control
 holds the first leg of an aircraft for 90 minutes. The second leg and the

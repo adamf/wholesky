@@ -145,23 +145,38 @@ func timeBlock(hhmm string) string {
 // operations, heavy traffic volume and air traffic control. The late
 // aircraft's is the part that the inbound aircraft brought. A delay with
 // no part named is the carrier's.
-func delayCauses(fate dayplan.Flight) (carrier, nas, late int) {
+func delayCauses(fate dayplan.Flight) (carrier, weather, nas, security, late int) {
 	total := fate.ArrDelay
 	if total <= 0 {
-		return 0, 0, 0
+		return 0, 0, 0, 0, 0
 	}
-	w := [3]int{
-		max(fate.Own, 0) + max(fate.LateCrew, 0) + max(fate.Fix, 0),
-		max(fate.ATFM, 0) + max(fate.Queue, 0) + max(fate.Hold, 0) + max(fate.DeIce, 0) + max(fate.Curfew, 0) + max(fate.GateWait, 0) + max(fate.Route, 0),
+	// The drawn minutes of the flight's own delay have the cause that the
+	// day drew (dayplan.Flight.DrawnCause), and the others are the
+	// carrier's.
+	own := max(fate.Own, 0)
+	drawn := [5]int{}
+	switch d := min(own, max(fate.Drawn, 0)); fate.DrawnCause {
+	case dayplan.DrawnWeather:
+		drawn[1] = d
+	case dayplan.DrawnAirSystem:
+		drawn[2] = d
+	case dayplan.DrawnSecurity:
+		drawn[3] = d
+	}
+	w := [5]int{
+		own - drawn[1] - drawn[2] - drawn[3] + max(fate.LateCrew, 0) + max(fate.Fix, 0),
+		drawn[1],
+		max(fate.ATFM, 0) + max(fate.Queue, 0) + max(fate.Hold, 0) + max(fate.DeIce, 0) + max(fate.Curfew, 0) + max(fate.GateWait, 0) + max(fate.Route, 0) + drawn[2],
+		drawn[3],
 		max(fate.LateAircraft, 0),
 	}
-	sum := w[0] + w[1] + w[2]
+	sum := w[0] + w[1] + w[2] + w[3] + w[4]
 	if sum == 0 {
-		return total, 0, 0
+		return total, 0, 0, 0, 0
 	}
 	// Each cause has its share rounded down, and the minutes that are
 	// left go to the causes with the largest parts of a minute left.
-	var out [3]int
+	var out [5]int
 	type rest struct{ i, left int }
 	var rests []rest
 	given := 0
@@ -172,9 +187,9 @@ func delayCauses(fate dayplan.Flight) (carrier, nas, late int) {
 	}
 	sort.SliceStable(rests, func(a, b int) bool { return rests[a].left > rests[b].left })
 	for k := 0; k < total-given; k++ {
-		out[rests[k%3].i]++
+		out[rests[k%5].i]++
 	}
-	return out[0], out[1], out[2]
+	return out[0], out[1], out[2], out[3], out[4]
 }
 
 // cancellationCode is the record's letter for a cancelled flight: A for
@@ -299,7 +314,7 @@ func (w seatWorld) flightsTable(code string, pos float64, date time.Time) *airli
 					// the record has it: the causes are the record's own.
 					carrier, weather, nas, security, late = a.Carrier, a.Weather, a.NAS, a.Security, a.LateAircraft
 				} else {
-					carrier, nas, late = delayCauses(fate)
+					carrier, weather, nas, security, late = delayCauses(fate)
 				}
 				set("CarrierDelay", carrier)
 				set("WeatherDelay", weather)

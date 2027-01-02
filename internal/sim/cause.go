@@ -42,7 +42,6 @@ package sim
 
 import (
 	"sort"
-	"strings"
 
 	"github.com/adamf/wholesky/internal/dayplan"
 	"github.com/adamf/wholesky/internal/rights"
@@ -102,14 +101,11 @@ func (c *causer) minutes(f world.Flight, reg rights.Regime, depth int) minutesBy
 		return m
 	}
 	fate := c.fate(f)
-	m := minutesBy{carrier: float64(max(fate.Own, 0))}
-	if fate.ATFM > 0 {
-		if fate.Cause != nil && strings.HasPrefix(fate.Cause.String(), "W") {
-			m.weather += float64(fate.ATFM)
-		} else {
-			m.atc += float64(fate.ATFM)
-		}
-	}
+	// The minutes of the leg's own and of its slot, with the cause that
+	// the day drew for the drawn ones (dayplan.Flight.OwnBy).
+	carrier, weather, airSystem := fate.OwnBy()
+	// The wait at the gate for the work on a defect is the carrier's.
+	m := minutesBy{carrier: float64(carrier + max(fate.Fix, 0)), weather: float64(weather), atc: float64(airSystem)}
 	aircraft, crew := lookBack(reg)
 	inherit := func(minutes int, may bool, from func(world.Flight) (world.Flight, bool)) {
 		if minutes <= 0 {

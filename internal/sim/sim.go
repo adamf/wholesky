@@ -17,6 +17,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/adamf/jetway/pkg/bsp"
+	"hash/fnv"
 	"io"
 	"log/slog"
 	"math"
@@ -954,7 +955,7 @@ func bootBase(ctx context.Context, m *world.Manifest, opts Options, withSwitch b
 	}
 	s.initEconomy(m, opts)
 	s.initCommerce(m)
-	planOpts := dayplan.Options{Staff: staff, MinTurn: minTurn, Climate: opts.climateOf}
+	planOpts := dayplan.Options{Staff: staff, MinTurn: minTurn, Climate: opts.climateOf, DrawCause: drawCause}
 	if opts.Still {
 		planOpts.Calm, planOpts.NoAirports, planOpts.NoDefects, planOpts.OnTime = true, true, true, true
 	}
@@ -5318,6 +5319,41 @@ func (s *Sim) waitForLinks(ctx context.Context, want int, within time.Duration) 
 		case <-time.After(50 * time.Millisecond):
 		}
 	}
+}
+
+// The shares of the causes of a drawn delay, in 1,000. They are the
+// minutes of delay of the on-time record of the United States for
+// November 2025 (data/bts, 630,188 flights) that are not of a late
+// aircraft: the carrier 49.1 in 100, the air system 43.1, weather 7.5 and
+// security 0.2. Weather has the 1 in 1,000 that the rounding leaves. The
+// late aircraft is not drawn: the plan makes it (dayplan.Flight.LateAircraft).
+//
+// The model: the record of the United States, for each flight of the
+// world. No page with the shares of another region was read.
+const (
+	drawnCarrierIn1000   = 491
+	drawnAirSystemIn1000 = 431
+	drawnWeatherIn1000   = 76
+)
+
+// drawCause is the cause that a day draws with the delay of a flight.
+// It is drawn from the flight and the date, as the delay is: the same
+// day has the same causes in each run.
+func drawCause(f world.Flight, day time.Time) string {
+	// The draw of the delay moves a flight by 1 in 100 from a day to the
+	// next (delayFor). The cause has a hash that mixes: a flight's cause
+	// on a day says nothing of its cause on the next, or of its delay.
+	h := fnv.New64a()
+	h.Write([]byte(f.Carrier + f.Number + day.Format("20060102") + "cause"))
+	switch r := int(h.Sum64() % 1000); {
+	case r < drawnCarrierIn1000:
+		return dayplan.DrawnCarrier
+	case r < drawnCarrierIn1000+drawnAirSystemIn1000:
+		return dayplan.DrawnAirSystem
+	case r < drawnCarrierIn1000+drawnAirSystemIn1000+drawnWeatherIn1000:
+		return dayplan.DrawnWeather
+	}
+	return dayplan.DrawnSecurity
 }
 
 // delayFor is one day's operational noise for one flight: how late it goes
