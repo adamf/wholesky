@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -19,6 +20,7 @@ import (
 	"github.com/adamf/jetway/pkg/gateway"
 	"github.com/adamf/jetway/pkg/store"
 	"github.com/adamf/wholesky/internal/airline"
+	"github.com/adamf/wholesky/internal/host"
 	"github.com/adamf/wholesky/internal/world"
 )
 
@@ -230,11 +232,14 @@ func (s *Sim) joinWorld(ctx context.Context, h worldHello, accepting bool) error
 		// day: its date, and the minutes of its flights.
 		return fmt.Errorf("this world's schedule is by the local clock, and such a world does not join another: each of its carriers has its own operating day, and the carriers of a joined world are read by the UTC day")
 	}
+	if err := s.helloTakesNothing(h); err != nil {
+		return err
+	}
 	if accepting {
 		// A stranger's world is a guest: there is room for a few, and
 		// they fill the switch's tables with names of their choosing.
 		s.foreignMu.RLock()
-		_, known := s.foreign[h.Code]
+		was, known := s.foreign[h.Code]
 		worlds, total := len(s.foreign), 0
 		for code, fw := range s.foreign {
 			if code != h.Code {
@@ -242,6 +247,18 @@ func (s *Sim) joinWorld(ctx context.Context, h worldHello, accepting bool) error
 			}
 		}
 		s.foreignMu.RUnlock()
+		// A world that starts again says hello with a new token, and its
+		// trunk is then down. A hello with the code of a joined world and
+		// another token, while that world's trunk is up, is not that
+		// world: the code of each joined world is public, and the new
+		// token would take the trunk.
+		if known && subtle.ConstantTimeCompare([]byte(was.Hello.Token), []byte(h.Token)) != 1 {
+			for _, live := range s.Switch.LivePeers() {
+				if live == h.Code {
+					return fmt.Errorf("the world %s is joined and its trunk is up: a hello with another token is not taken while it is", h.Code)
+				}
+			}
+		}
 		if !known && worlds >= maxJoinedWorlds {
 			return fmt.Errorf("this world has %d worlds joined and takes no more", worlds)
 		}
@@ -272,7 +289,13 @@ func (s *Sim) joinWorld(ctx context.Context, h worldHello, accepting bool) error
 	// name its hello carries when it dials and the name its session is
 	// held under; a via peer has to find that session.
 	trunkName := h.Code
-	trunk := config.Peer{Name: trunkName, Carrier: h.Code, Format: "typeb", TTYAddress: h.SwitchTTY, Trunk: true, Token: h.Token}
+	// The trunk of a joined world is that world's own link: it speaks for
+	// the carriers of its hello, and for no carrier of this world.
+	theirs := make([]string, 0, len(h.Carriers))
+	for _, c := range h.Carriers {
+		theirs = append(theirs, c.Designator)
+	}
+	trunk := config.Peer{Name: trunkName, Carrier: h.Code, Format: "typeb", TTYAddress: h.SwitchTTY, Trunk: true, Token: h.Token, SpeaksFor: host.OwnLink(theirs...)}
 	if accepting {
 		trunk.Egress = config.Egress{Type: "tcp_accept"}
 	} else {
@@ -326,6 +349,105 @@ func (s *Sim) joinWorld(ctx context.Context, h worldHello, accepting bool) error
 	s.log.Info("world joined", "world", h.Name, "code", h.Code, "carriers", len(h.Carriers), "flights", len(flights), "accepting", accepting)
 	if s.Airline != nil {
 		s.Airline.Emit("", "world", fmt.Sprintf("world %s joined: %d carriers, %d flights now sellable here", h.Name, len(h.Carriers), len(flights)), nil)
+	}
+	return nil
+}
+
+// helloTakesNothing refuses a hello that names what another party of
+// this world has. A hello gives names to the switch: the code of the
+// other world's switch, which is the name of the trunk, the designators
+// of its carriers, and its distribution systems. It gives addresses: of
+// its switch, of each carrier and each distribution system, and of its
+// watcher. The switch routes a message by its address, and the name that
+// was registered last for an address has it. The switch takes a hello on
+// the link by its name and the token of that name.
+//
+// So a name of the hello is a name that the switch does not have. An
+// address of the hello is an address that the switch routes to nobody,
+// or by the last 2 characters to a distribution system or a network,
+// which have the same designators in each world. An address in the
+// addresses of a carrier is that carrier's. A world that says hello
+// again brings its own names and addresses again: they are behind its
+// trunk, and they pass.
+func (s *Sim) helloTakesNothing(h worldHello) error {
+	gw := s.Switch.Gateway
+	s.foreignMu.RLock()
+	_, known := s.foreign[h.Code]
+	s.foreignMu.RUnlock()
+	theirs := func(p *gateway.Peer) bool {
+		return p == nil || known && (p.Name == h.Code || p.Via == h.Code)
+	}
+	name := func(what, n string) error {
+		if n == s.worldCode || !theirs(gw.Peer(n)) {
+			return fmt.Errorf("%s %s of the hello is a name that this world has", what, n)
+		}
+		return nil
+	}
+	peers := gw.Peers()
+	_, ownTTY := switchIdentity(0, s.worldCode)
+	address := func(what, addr string) error {
+		a := strings.ToUpper(strings.TrimSpace(addr))
+		if a == "" {
+			return nil
+		}
+		taken := fmt.Errorf("%s of the hello has the address %s, which another party of this world has", what, airline.FreeText(a, 16))
+		if a == ownTTY {
+			return taken
+		}
+		for _, p := range peers {
+			if theirs(p) {
+				continue
+			}
+			for _, have := range append([]string{p.TTYAddress}, p.Addresses...) {
+				if strings.ToUpper(strings.TrimSpace(have)) == a {
+					return taken
+				}
+			}
+		}
+		p := gw.PeerByAddress(a)
+		if theirs(p) {
+			return nil
+		}
+		// The address is nobody's by name. The switch sends it to the
+		// party whose designator it ends in, or, for an address of the
+		// AFTN (8 letters), to the party that the address names.
+		_, ownCarrier := s.carriers[p.Name]
+		_, guestCarrier := s.foreignCarrier(p.Name)
+		if len(a) == 8 || ownCarrier || guestCarrier {
+			return taken
+		}
+		return nil
+	}
+	if err := name("the code", h.Code); err != nil {
+		return err
+	}
+	if err := address("the switch", h.SwitchTTY); err != nil {
+		return err
+	}
+	if err := address("the watcher", h.Watcher); err != nil {
+		return err
+	}
+	for _, c := range h.Carriers {
+		if err := name("the carrier", c.Designator); err != nil {
+			return err
+		}
+		if err := address("the carrier "+c.Designator, c.TTYAddress); err != nil {
+			return err
+		}
+		if icao := strings.ToUpper(strings.TrimSpace(c.ICAO)); icao != "" {
+			for _, p := range peers {
+				if !theirs(p) && strings.ToUpper(strings.TrimSpace(p.ICAO)) == icao {
+					return fmt.Errorf("the carrier %s of the hello has the ICAO designator %s, which %s has in this world", c.Designator, airline.FreeText(icao, 8), p.Name)
+				}
+			}
+		}
+	}
+	// A distribution system of the hello has a name with a prefix, which
+	// no party of this world has. Its address is checked.
+	for _, g := range h.GDS {
+		if err := address("the distribution system "+g.Designator, g.Address); err != nil {
+			return err
+		}
 	}
 	return nil
 }

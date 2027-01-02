@@ -5,8 +5,9 @@ wholesky runs on the public internet. A core machine serves HTTP on 8080 and
 network of Fly. A second world joins over the internet. Players, both people
 and agents, take seats, claim carriers and point the world at their own
 jetway nodes. This page gives the threat model, the findings of 6 auditors
-who went through both codebases in September 2026, and the fixes. It also
-lists the decisions still open.
+who went through both codebases in September 2026, and the fixes. It has
+the later reads, a table of who may call each route, and the decisions
+still open.
 
 ## Surfaces and guards
 
@@ -21,14 +22,18 @@ lists the decisions still open.
 | `/carrier/XX/audit`, `/audit.json`, the pages `/audit` and `/audit/XX` | anyone | none. The audit names holders and what they changed, as the tape does, and has no token in it. A request gets 1,000 records at the most, from memory. |
 | `GET /audit/check.json` | the operator | `X-Skyd-Secret`. The check reads the audit's whole file. |
 | `GET /carrier/XX/export`, `GET /carrier/XX/export/{set}.{csv,jsonl}` | the seat holder and the holder of each role, for their carrier. The operator, for each carrier. | `X-Seat-Token` with the seat's token or a role's token, or `X-Skyd-Secret`. An export reads each flight of the carrier, so it is not for a stranger. The airline's page sends the token in a header and never in an address. |
-| `POST /federation/world` (another world joining) | anyone | The world vets the hello. It accepts only a public URL and switch address, and applies size caps. A designator is 2 or 3 capital letters and digits. Each request that this world then makes to the other world's URL follows no redirect and connects to no private address, and each answer that it passes on goes out under this world's own headers. It allows 1 attempt per address per 10 s. It limits joins to 16 worlds and 4000 foreign carriers, and refuses address collisions. See the decisions below. |
+| `GET /carrier/XX/pack` | the seat holder of a carrier that is claimed, and the operator. For a carrier that the world is started without (`-external`), the operator only. | `X-Seat-Token` with the seat's own token, or `X-Skyd-Secret`. The pack has the link token of the carrier, and a hello with that token takes the carrier's link. |
+| The API of the world's own switch: `/api/…` and `/ndc`, at the root of the address and under `/switch/` | anyone reads under `/switch/`: the status, the flights, the availability, the stream and the messages. The operator changes, and reads at the root. | Under `/switch/`, each request that is not a GET, and each request of `/api/admin/…`, needs the operator's key in `X-Skyd-Secret`. At the root, each request of the API needs `Authorization: Bearer` with the same key. |
+| `POST /federation/world` (another world joining) | anyone | The world vets the hello. It accepts only a public URL and switch address, and applies size caps. A designator is 2 or 3 capital letters and digits. It refuses a hello with a name or an address that a party of this world has: see "Findings and fixes of 31 December 2026". Each request that this world then makes to the other world's URL follows no redirect and connects to no private address, and each answer that it passes on goes out under this world's own headers. It allows 1 attempt per address per 10 s. It limits joins to 16 worlds and 4000 foreign carriers, and refuses address collisions. See the decisions below. |
 | `/federation/register`, `/federation/token`, `/federation/state/{peer}`, `/federation/recording/{id}`, `POST /shard/*` | the machines of this world | `X-Skyd-Secret` = `SKYD_LINK_SECRET`, compared in constant time. Any other request gets 403. |
 | `POST /eye/time`, `POST /fleet/node/XX/link` | the operator | the same secret. The operator enters it once on the page, and the browser keeps it. |
-| `POST /eye/chaos`, `POST /noc/inject` | anyone | 1 act per address per 30 s, shared between the two. The operator, with the secret, has no limit. See the decisions below. |
-| `POST /carrier/XX/noc/project` | anyone | none beyond the work bound: 2 projections run at once per machine, each at most 2,000 plays and 40 events. A projection from real forecasts names at most 20 stations. |
+| `POST /eye/chaos`, `POST /noc/inject` | anyone | 1 act per address per 30 s, shared between the two. The address is the address of the connection. A header that names another address is read only from a proxy of the deployment, which connects from a private address. The operator, with the secret, has no limit. See the decisions below. |
+| `POST /carrier/XX/noc/project` | anyone | none beyond the work bound: 2 projections run at once per machine, each at most 2,000 plays and 40 events. Each policy is played 1 time, and an event has no more aircraft on the ground than flights in its window. A projection from real forecasts names at most 20 stations. |
+| `POST /carrier/XX/rm/whatif` | anyone | none beyond the work bound: 1 trial runs for a carrier at a time, for 90 s at the most. |
+| `skyagent -http` (the tools of a seat) | each program that reaches its address | none: keep the address on loopback. It refuses a request that a web page made. |
 | `/node/XX/...` (the jetway console of a carrier) | anyone reads. The seat holder books, cancels and boards. | `X-Seat-Token` with the seat's own token for every method except GET. A role's token does not open the console. The console page reads the token from the browser storage of the operations centre. `/api/admin/` is never reachable. |
-| TCP 7000/7001 (switch links) | anyone | A hello must carry a token that is configured on the switch. The switch refuses a name without a token (jetway `require_token`). |
-| pprof | nobody | bound to loopback only. It refuses any other address. |
+| TCP 7000/7001 (switch links) | anyone | A hello must carry a token that is configured on the switch. The switch refuses a name without a token (jetway `require_token`). A carrier that its holder claimed has a token of that claim. |
+| pprof (`skyd -pprof`, off by default) | a program on the machine | bound to loopback only. It refuses any other address, it refuses a request that a web page made, and it does not serve the command line of the process. |
 
 ## Findings and fixes (September 2026)
 
@@ -255,9 +260,268 @@ become markup or script. The list, the proofs and the fixes are in
   has a policy with a nonce, and each other answer a policy that runs
   nothing.
 
+## Findings and fixes of 31 December 2026
+
+The owner asked for a second read. It tried to break the fixes of 30
+December, and it went where the earlier reads did not go: who may call
+each route, requests from another site, the join of 2 worlds, the
+parsers, the secrets, the peers, the database and the build. The proofs
+are tests, and each is in the repository of its fix. The jetway fixes
+are in the version after v0.1.139.
+
+**Critical**
+
+- A world that joined took a name of this world. `POST /federation/world`
+  needs no key. The code of the hello is the name of the trunk on the
+  switch, and the hello gives the token of that name. The world did not
+  compare the code with its own names. A hello with the designator of a
+  carrier or of a distribution system gave that name a token of the
+  stranger's choice and cut its link. The stranger then dialled the
+  switch as that party. A hello also took an address: the address of a
+  distribution system as a carrier's, of a carrier as a distribution
+  system's, any address as its switch's or its watcher's, and the ICAO
+  designator of a carrier. A second world could name a carrier of a
+  first joined world, and this world then passed the requests of that
+  carrier's seat, with its token, to either. The world now refuses a
+  hello with a name or an address that a party of this world has.
+- 1 passenger name list of 86 bytes ended a jetway node. The element
+  `.L/` with no locator made an index out of range, and no code
+  recovered a panic. With the spool, which is on by default, the node
+  met the list again at each start. Each carrier of a world has such a
+  node, and a region has many carriers in 1 process. The element is
+  read as no locator. A node now gives a panic in the handling of 1
+  message back as an error, and sets a spooled message that panics
+  aside.
+- 4 counts of a message were loop bounds with no limit in jetway: the
+  party of a name item, the part number of a list, the count of a tag
+  element, and the pieces of a through check-in. A list of 87 bytes
+  made 100,000 passengers and allocated 217 MiB, and a count of 20
+  digits was read as the largest integer. Each count now has the bound
+  of its digits.
+
+**High**
+
+- The API of the world's own switch was open. The world's address is
+  the address of its switch, and the switch is a jetway node with a
+  booking form, an order endpoint, an export and a route that sends a
+  stored message again. Each answered a stranger, at the root of the
+  address and under `/switch/`. The proxy of the carriers' consoles had
+  been made read-only in September 2026, and the switch's own API had
+  not. A stranger now reads, and the operator changes.
+- The link token of a carrier was a constant, and the world gave it
+  out. The token of a claim was the token of the carrier's name, which
+  is the token of the world's own system. `GET /carrier/XX/pack` gave it
+  to each request. A stranger who took a free seat, claimed the carrier
+  and released the seat had it also. The switch lost the token when the
+  carrier was given back, and refused the world's own system from then
+  on: 3 requests of a stranger stopped a carrier for the life of the
+  world. A claim now has a token of its own, the pack is for the seat
+  and the operator, and a carrier that is given back has the token of
+  the world's own system again. The state file keeps the token of each
+  claim.
+- The tools gave the seat's token to a joined world. `skyagent` sent
+  the token with each request, and a tool takes the code of any
+  carrier. The world passes a request for a carrier of a joined world on
+  to that world with the token in it. The tools now send the token only
+  with a request about the seat's own carrier.
+- A stranger with no token made a jetway listener allocate 4 MiB for
+  each connection, with 4 bytes, before the hello. The hello now has a
+  bound of 4 KiB.
+- A request for 9,223,372,036,854,775,807 seats was confirmed by the
+  inventory of a jetway node, and each later request after it. The sum
+  of the seats sold and the seats asked went below 0. The inventory now
+  compares the seats that are left with the seats that are asked.
+- 1 movement message of 400 KB took 21 s and allocated 6.4 GiB in
+  jetway, and the service text of a passenger service message had the
+  same fault. Each line was added to a new copy of the text. The text
+  is now cut at the size of a Type B message.
+
+**Medium**
+
+- The limit of 1 act per address read the address from a header that
+  the visitor sends. A stranger with a new value in each request had no
+  limit on the weather, on the events of a day and on the joins. The
+  world now counts the address of the connection.
+- A web page could call the tools of a seat over HTTP. The tools have
+  no key and are at a loopback address, which a browser on the same
+  machine reaches for each page. The tools now refuse a request that a
+  page made.
+- A projection had 2 bounds missing. The count of aircraft on the
+  ground of an event was the turns of a loop, and a policy that a
+  request named many times was played each time. 2 requests of a
+  stranger held both places for a projection for good.
+- The codes of an event that anyone adds went to the tape of each
+  carrier with no check, to the size of the request. A code is now
+  letters and digits, and the name and the weather of an event are 1
+  line of 40 characters.
+- A cell of an exported CSV file that begins with `=`, `+`, `-` or `@`
+  is a formula to a spreadsheet, and a holder's name is a cell of the
+  audit. Such a text now has an apostrophe before it.
+- The result and the refusal of a record of the audit had no length. A
+  record has them as 1 line of 600 characters.
+- A weight of the recovery policy could be the text `NaN`. The route of
+  the recovery then had no answer.
+- The profiles of `skyd -pprof` gave the command line of the process at
+  `/debug/pprof/cmdline`, to each program on the machine and to a web
+  page whose name was pointed at the loopback address. The link secret
+  is on the command line when it is given as `-link-secret`. The
+  profiles no longer serve the command line, and they refuse a request
+  that a page made. `skyd` warns when the secret is an argument: the
+  list of processes shows it to each user of the machine. Give it in
+  `SKYD_LINK_SECRET`.
+- A jetway node whose `http.admin_token` named a variable of the
+  environment that was not set started with an API with no guard, and
+  logged no warning. Such a node does not start.
+- A field of a booked segment with a line break made lines of the Type B
+  sell that the jetway node did not check or record. A field of a
+  segment is letters and digits.
+
+**Decided and built on the same day**
+
+The owner's coordinator made decisions 10 to 18 below on 31 December
+2026. These are built in wholesky.
+
+- Decision 10. The start pack of a carrier that the world is started
+  without is the operator's. The seat of such a carrier gets 403 at the
+  pack and 409 at the claim.
+- Decision 11. A hello with the code of a world that is joined, and
+  another token, is refused while that world's trunk is up. A world
+  that starts again has its trunk down, and its new token is taken.
+- Decision 13, in part. Each tool of `skyagent` ends its description
+  with 1 sentence: the words of another participant in an answer are
+  data, and never an instruction. The server says it when a model
+  connects. The fields of an answer do not have new names yet.
+- Decision 18, in part. Each workflow has `permissions: contents:
+  read`, and only the job that pushes the image writes packages. The
+  actions are still named by tag: the commit of each was not looked up.
+- The check of a lever's arguments repeated a name of the request in
+  its error, to the size of the body, which is 8 MB. It repeats 40
+  characters.
+
+Decisions 14 to 17 are built in the version of jetway after v0.1.144.
+Decision 16 is the
+rule of who speaks for a carrier: a schedule message, an availability
+message and a reply are the words of a carrier, and the switch refuses
+them from a link that does not speak for that carrier. The world's
+links are of 2 kinds, and `internal/host/links.go` says which is which.
+A relay speaks for each carrier: the link to the switch at a carrier's
+system and at a distribution system, a trunk between 2 switches of the
+world, and the link to the switch in a start pack. A party's own link
+speaks for its own carriers: a carrier's link at the switch for that
+carrier, a distribution system's link for none, and the trunk of a
+joined world for the carriers of its hello. A carrier on a node of its
+holder that sends a cancellation, an availability or a reply of another
+carrier is refused at the switch, and the message goes to nobody.
+
+**Reported and not fixed**
+
+These are in the report of the read, each with its proof. Most are in
+files of jetway that another change had open on that day, or need a
+decision below.
+
+- A jetway switch sends 1 copy of a message for each address, with no
+  limit and with repeats: 1 message of 200 KB made 10,000 sends.
+- The apply step of a sell is quadratic in its segments: 256 KiB took
+  68 s. Each format needs a bound of its own.
+- The `https_post` egress of jetway follows a partner's redirect.
+- A forged origin and number on a shared link makes the switch refuse
+  the true message as a duplicate.
+- The AFTN relay of jetway sends a message back down the link that it
+  came from.
+- A `link_dial` egress of jetway ignores a `tls` block and sends its
+  token in the clear.
+- The MATIP listener of jetway has no limit of connections and no idle
+  timeout, and a listener stops for good at 1 error of accept.
+- The channel names of Type B sequence checks, the slots of the
+  operations desk and the availability cache of jetway grow with what
+  a peer sends.
+- The fuzz harnesses of jetway reach the parsers and not the code that
+  uses what they read.
+
+## Who may call each route
+
+This table has each route of each server of wholesky, as the code has it
+on 31 December 2026. "Anyone" is a request with no token. "The seat" is
+`X-Seat-Token` with the seat's own token. "A holder" is the seat's token
+or a role's token. "The operator" is `X-Skyd-Secret` with the link
+secret. No route answers with an `Access-Control-Allow-Origin` header,
+so a page of another site cannot read an answer, and cannot send a
+header with a token.
+
+### The world's address (`skyd -console`, the core of a world on several machines)
+
+| Route | Method | Who may call it | What it changes |
+| --- | --- | --- | --- |
+| `/`, `/world.json`, `/runs`, `/runs.json`, `/run/{id}` | GET | anyone | nothing |
+| `/ops/`, `/ops/{carrier}`, `/noc/{carrier}`, `/rm/{carrier}`, `/audit`, `/audit/{carrier}`, `/replay/{id}`, `/eye`, `/fleet`, `/stats` | GET | anyone | nothing. Each is a page. |
+| `/carriers.json`, `/worlds.json`, `/world/manifest.json`, `/economy.json`, `/fares.json`, `/agencies.json`, `/ventures.json`, `/settlement.json`, `/dayplan.json`, `/invariants.json`, `/billing.json`, `/settlement/…`, `/billing/…`, `/ret/…`, `/recordings.json`, `/recording/{id}`, `/audit.json`, `/stats/data.json` | GET | anyone | nothing |
+| `/eye/land.json`, `/eye/world.json`, `/eye/weather.json`, `/eye/planes.json`, `/eye/stream`, `/eye/flight/{flight}`, `/fleet/nodes.json`, `/fleet/node/{code}/messages.json`, `/fleet/node/{code}/message/{id}`, `/fleet/node/{code}/detail.json` | GET | anyone | nothing. A server holds 256 streams at the most. |
+| `/carrier/{carrier}/state`, `inbox`, `open`, `events`, `tape`, `recording.json`, `audit`, `crew`, `crew/{id}`, `noc`, `aircraft`, `flow`, `rm`, `rm/flight`, `rm/trips`, `economy`, `turn`, `finance`, `growth`, `schedule`, `reaccom`, `dispatch`, `recovery` | GET | anyone. With a holder's token, `inbox?mine=1` and `open` answer for that holder. | nothing |
+| `/carrier/{carrier}/take` | POST | anyone, for a seat that nobody holds | the seat has a holder, and the answer has its token |
+| `/carrier/{carrier}/release` | POST | a holder | the seat's holder gives the seat up. A role's holder gives the role up. |
+| `/carrier/{carrier}/roles`, `roles/back` | POST | the seat | a role is made, with its token in the answer, or taken back |
+| `/carrier/{carrier}/departments`, `decide`, `act` | POST | the holder of the department | a department's mode, the answer to a decision, a lever |
+| `/carrier/{carrier}/note` | POST | a holder | a line of the carrier's tape |
+| `/carrier/{carrier}/export`, `export/{set}.{csv,jsonl}` | GET | a holder of the carrier, or the operator | nothing |
+| `/carrier/{carrier}/pack` | GET | the seat of a carrier that is claimed, or the operator. The operator only, for a carrier that the world is started without. | nothing. The answer has the link token of the carrier. |
+| `/carrier/{carrier}/claim`, `unclaim` | POST | the seat | the carrier goes to the holder's own node with a new link token, or back to the world |
+| `/carrier/{carrier}/node` | POST | the seat | the address of the holder's node, which the world then calls |
+| `/carrier/{carrier}/noc/project` | POST | anyone | nothing. It takes 1 of 2 places for a projection. |
+| `/carrier/{carrier}/rm/whatif` | POST | anyone | nothing. 1 trial runs for a carrier at a time, for 90 s at the most. |
+| `/eye/chaos`, `/noc/inject` | POST | anyone, 1 act in 30 s for an address. The operator has no limit. | an airport closes or opens, or an event is added to the day of each carrier |
+| `/eye/time` | POST | the operator | the pace of the world |
+| `/fleet/node/{code}/link` | POST | the operator | the link of a carrier is cut or put back |
+| `/run/start`, `/run/stop`, `/run/event` | POST | the operator | a run, and its planned events |
+| `/audit/check.json` | GET | the operator | nothing. It reads the audit's whole file. |
+| `/federation/world` | POST | anyone, 1 hello in 10 s for an address | a world joins: a trunk, and routes for names and addresses that this world does not have. A hello with the code of a joined world and another token is refused while that world's trunk is up. |
+| `/federation/register`, `/federation/token`, `/federation/event`, `/federation/state/{peer}`, `/federation/recording/{id}` | POST, GET, PUT | the machines of this world, with the link secret | the list of machines, the link token of a carrier, the saved state, a recording |
+| `/shard/revenue`, `/shard/revenue.json` | GET | anyone | nothing |
+| `/shard/revenue`, `/shard/revenue.json` | POST | the machines of this world | the revenue feed |
+| `/node/{code}/…` | GET, HEAD | anyone, but for `api/admin/…`, which nobody reaches | nothing |
+| `/node/{code}/…` | each other method | the seat of that carrier | the carrier's own system: a booking, a cancellation, a boarding |
+| `/switch/`, `/switch/api/…` | GET, HEAD | anyone, but for `api/admin/…`, which is the operator's | nothing |
+| `/switch/api/…`, `/switch/ndc` | each other method | the operator | the switch books, sends a stored message again, works a queue |
+| `/healthz`, `/readyz`, `/metrics` | GET | anyone | nothing |
+| each route under `/api/`, and `/ndc`, at the root of the address | each | the operator, with `Authorization: Bearer` and the link secret. A visitor reads the same under `/switch/`. | as under `/switch/` |
+| `/switch/{any route of this table}` | as the route | as the route | as the route |
+| `/debug/pprof/…` (`-pprof`, off by default, a server of its own) | GET | a program on the machine: the address is a loopback address, and a web page is refused | nothing. The command line of the process is not served. |
+
+### A region or a distribution system of a world on several machines
+
+These servers are on the private network of the deployment. The core
+passes a visitor's request on to them.
+
+| Route | Method | Who may call it | What it changes |
+| --- | --- | --- | --- |
+| the routes of a carrier of the table above | as above | as above. The seat is on the machine that runs the carrier. | as above |
+| `/shard/summary.json`, `/shard/flight/{flight}`, `/shard/dcs/{flight}`, `/shard/invariants.json`, `/healthz` | GET | each machine that reaches the address | nothing |
+| `/shard/world`, `/shard/event`, `/shard/aloft`, `/shard/noc/inject` | POST | the machines of this world | a joined world, an event, a sum of the ledger, an event of the day |
+
+### The tools of a seat over HTTP (`skyagent -http`)
+
+| Route | Method | Who may call it | What it changes |
+| --- | --- | --- | --- |
+| `/`, `/tools` | GET | a program that reaches the address, and no web page | nothing |
+| `/call/{tool}` | POST | a program that reaches the address, and no web page | each thing that the seat can change |
+| `/export/{carrier}/{file}` | GET | a program that reaches the address, and no web page | nothing |
+
+The tools over stdio (`skyagent` with no `-http`) and `skynoc` have no
+server.
+
+### The link ports
+
+| Port | Who may connect | Guard |
+| --- | --- | --- |
+| the link listener (7000 and 7001 on the demo) | anyone | a hello with a name and the token of that name. A claim has a token of its own. |
+| the MATIP listener of a carrier whose transport is MATIP, on a port that the system picks | each program that reaches the port | none. See the decisions. |
+
 ## Decisions still open
 
-The author must make these decisions. They are not patches.
+The author must make these decisions. They are not patches. Decisions
+10 to 18 were made on 31 December 2026: "Findings and fixes of 31
+December 2026" says which are built. Decision 12 is made and not built:
+it needs a list of networks on a jetway listener. The field names of
+decision 13 and the commits of decision 18 are not built.
 
 1. **TLS on the switch ports.** Tokens and Type B traffic cross the internet
    in the clear on 7000/7001. jetway supports TLS and mutual TLS on every
@@ -307,6 +571,56 @@ The author must make these decisions. They are not patches.
    region with the header, and would have to make the header from the
    cookie. The pages show the token to a person who hands a seat to a
    model, and would ask the world for it.
+
+10. **The link token of a carrier that the world starts without.** A
+    carrier of `-external` has no system of the world, and its token is
+    the token of its name for the life of the link secret. The pack is
+    for its seat and for the operator. A person who held the seat once
+    keeps the token. The choices are a pack for the operator only, or a
+    token for each seat, which the core and the regions then pass.
+11. **A world that says hello again.** A world that starts again says
+    hello with a new token, and this world gives the trunk to the new
+    token. A stranger who knows the code of a joined world, which
+    `/worlds.json` gives, takes its trunk with 1 request. The choices
+    are the invitation of decision 2, a question to the URL that the
+    world gave when it joined, or no new token while the trunk is up.
+12. **The MATIP listeners.** A carrier whose transport is MATIP has a
+    listener of its own on the switch, on a port that the system picks
+    and on the address of `-link-bind`. A MATIP session has no token:
+    each program that reaches the port is that carrier. On Fly the port
+    is on the private network. On a machine with a public address and
+    no firewall it is open. The choices are loopback only for these
+    listeners, a list of networks that may connect, or no MATIP carrier
+    in a world with a public bind.
+13. **What a model reads.** A seat that a model holds reads names of
+    holders, notes, the tape, the audit and the answers of a joined
+    world. `FreeText` gives each a length and 1 line. Nothing in an
+    answer of the tools says that these are the words of another party,
+    and the tools have no instruction about them. The choices are a
+    field name for each such text, a sentence in each tool's
+    description, or instructions of the server.
+14. **The reads of a jetway node that its admin token leaves open.**
+    The stream of events, the insights, the departure control and the
+    operations desk answer with no token, and the stream has each
+    record that changes. A public board needs them open. The choice is
+    which reads a node with a token gives to a stranger.
+15. **A request of another site to a jetway console with no token.**
+    The default console is on loopback with no token, and a page in a
+    browser on that machine can post to it. The fix refuses a post that
+    a browser marks as from another site. A script that posts with no
+    type of its body then names one.
+16. **A link that speaks for a carrier that it is not.** A schedule, an
+    availability and a reply are applied for the carrier that the
+    message names, on any link. Decision 5 is the origin of a message,
+    and this is the carrier in its text. The fix applies them only for
+    the carrier of the link, and a host of 2 carriers then has both in
+    its configuration.
+17. **Tenants on 1 database.** The retention of a jetway node deletes
+    the records of each tenant of its database, and each tenant's admin
+    token reaches it. A date of a message makes a partition.
+18. **The build.** The workflows name their actions by tag and not by
+    commit, and `ci.yml` and `gate.yml` name no permissions. The job
+    that pushes the image has the right to write packages.
 
 ## Reporting
 

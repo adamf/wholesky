@@ -521,9 +521,18 @@ func (r *Registry) audit(carrier string, who Who, dept, act, what string, detail
 	if r.Audit == nil {
 		return
 	}
+	// A refusal and a result are sentences of the world, and some of them
+	// repeat a text of the request. A record has them as 1 line with a
+	// length: the audit is public, a model reads it, and its file has no
+	// bound of its own.
+	result, refused = FreeText(result, MaxAuditText), FreeText(refused, MaxAuditText)
 	r.Audit.Add(AuditRecord{Carrier: carrier, Holder: who.Holder, Kind: who.Kind, Model: who.Model, Role: who.Role, Department: dept,
 		Act: act, What: what, Detail: auditDetail(detail), Before: before, After: after, Result: result, Refused: refused})
 }
+
+// MaxAuditText is the most characters of the result or of the refusal
+// in a record of the audit.
+const MaxAuditText = 600
 
 // autopilot is who a change is by when no holder made it.
 var autopilot = Who{Holder: Autopilot, Kind: Autopilot}

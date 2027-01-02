@@ -34,7 +34,15 @@ func TestClaimAcrossMachinesSetsTheTokenOnTheCore(t *testing.T) {
 	defer r.Sim.Stop()
 	serveMux(t, ctx, regAddr, r.Mux)
 
-	code := m.Carriers[0].Designator
+	// A carrier on the plain link: its hello has the token. A carrier on
+	// MATIP has a listener of its own on the switch and no token.
+	code := ""
+	for _, c := range m.Carriers {
+		if c.Transport != "matip" {
+			code = c.Designator
+			break
+		}
+	}
 	live := func() bool { return strings.Contains(strings.Join(core.Sim.Switch.LivePeers(), ","), code) }
 	deadline := time.Now().Add(30 * time.Second)
 	for !live() {
@@ -47,7 +55,9 @@ func TestClaimAcrossMachinesSetsTheTokenOnTheCore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if pack.Switch == "" || pack.Token != linkToken("fed", code) {
+	// The token is the claim's own, and the core's switch has it from
+	// the region.
+	if pack.Switch == "" || len(pack.Token) != 32 || pack.Token == linkToken("fed", code) {
 		t.Fatalf("pack from the region: switch %q token %q", pack.Switch, pack.Token)
 	}
 	deadline = time.Now().Add(10 * time.Second)
@@ -59,6 +69,11 @@ func TestClaimAcrossMachinesSetsTheTokenOnTheCore(t *testing.T) {
 	}
 	if !core.Sim.External(code) {
 		t.Error("the core does not know the carrier is external")
+	}
+	// The core keeps the token of the claim for its own state file, and
+	// gives it up with the claim.
+	if got := core.Sim.snapshot().Claims[code]; got != pack.Token {
+		t.Errorf("the core's state has the token %q for the claim, want the pack's", got)
 	}
 	up := make(chan struct{}, 1)
 	nctx, ncancel := context.WithCancel(ctx)
@@ -93,6 +108,19 @@ func TestClaimAcrossMachinesSetsTheTokenOnTheCore(t *testing.T) {
 	for core.Sim.External(code) {
 		if time.Now().After(deadline) {
 			t.Fatal("the core still holds the carrier external after unclaim")
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	if got := core.Sim.snapshot().Claims; len(got) != 0 {
+		t.Errorf("the core's state keeps the token of a claim that is over: %v", got)
+	}
+	// The core's switch asks for the token of the region's tenant again,
+	// and the tenant has its link. Before, the core's switch had no token
+	// for the carrier, and it refused the tenant from then on.
+	deadline = time.Now().Add(60 * time.Second)
+	for !live() {
+		if time.Now().After(deadline) {
+			t.Fatal("the region's tenant is not on the core's switch 60 s after the carrier was given back")
 		}
 		time.Sleep(50 * time.Millisecond)
 	}

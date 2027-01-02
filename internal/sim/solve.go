@@ -820,7 +820,9 @@ func (w seatWorld) actSolve(ctx context.Context, code string, a airline.Action) 
 			pol.Cancels = n
 		case "passengers", "cost", "morning":
 			x, err := strconv.ParseFloat(raw, 64)
-			if err != nil || x < 0 || x > 10 {
+			// NaN is below nothing and over nothing: the test is of what
+			// a weight is, and not of what it is not.
+			if err != nil || !(x >= 0 && x <= 10) {
 				return "", true, fmt.Errorf("%s is a weight from 0 to 10", name)
 			}
 			switch strings.ToLower(name) {

@@ -2571,6 +2571,99 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   (`TestAHandlerOfTheWorldIsBuiltByTwoAtATime`, which fails on the old
   code under the race detector).
 
+- **A world that joined took a name or an address of this world.** A
+  join needs no key. The code of a hello is the name of the trunk on the
+  switch, and the world did not compare it with its own names. A hello
+  with the designator of a carrier, with a token of the stranger's
+  choice, gave that name that token and cut the carrier's link. The
+  stranger then dialled the switch as the carrier. A hello also took
+  the address of a distribution system, of a carrier or of the switch,
+  the ICAO designator of a carrier, and a carrier of another joined
+  world. Fixed on 31 December 2026: the world refuses a hello with a
+  name or an address that a party of this world has
+  ([security.md](security.md#findings-and-fixes-of-31-december-2026)).
+  The test sends 12 such hellos, sees each refused with 409, and sees
+  that each address has its owner and each link is up.
+- **The API of the world's own switch answered a stranger.** The world's
+  address is the address of its switch, which is a jetway node. Its
+  booking form, its order endpoint, its export and the route that sends
+  a stored message again were open at the root of the address and under
+  `/switch/`. Fixed on 31 December 2026: a stranger reads, and a change
+  needs the operator's key.
+- **The link token of a carrier was a constant, and a carrier that was
+  given back was dark.** The token of a claim was the token of the
+  carrier's name, which the world's own system has. `GET
+  /carrier/XX/pack` gave it to each request, and so did a claim of a
+  free seat. The switch lost the token at the unclaim and refused the
+  world's own system from then on. Fixed on 31 December 2026: a claim
+  has a token of its own in the state file, the pack needs the seat's
+  token or the operator's key, and a carrier that is given back has the
+  token of the world's own system again. A node of a claim that was made
+  before this version reads its pack again.
+- **The tools gave the seat's token to a joined world.** `skyagent` sent
+  the token with each request, for any carrier. Fixed on 31 December
+  2026: the token goes only with a request about the seat's own carrier.
+- **A visitor named its own address for the limit of 1 act.** The world
+  read `Fly-Client-IP` and `X-Forwarded-For` from each request. Fixed on
+  31 December 2026: it counts the address of the connection, and reads
+  the headers only from a proxy that connects from a private address. A
+  world behind a proxy that connects from a public address counts each
+  visitor as that proxy.
+- **A web page could call the tools of a seat over HTTP.** Fixed on 31
+  December 2026: `skyagent -http` refuses a request with `Origin`, a
+  request that the browser marks as from another site, and a request
+  whose `Host` is a name.
+- **A projection and an event of a visitor had bounds missing.** A count
+  of 1e18 aircraft on the ground made a loop of 1e18 turns in each play
+  of `POST /carrier/XX/noc/project`, and a policy that was named 5,000
+  times was played 5,000 times. The flight and the carrier of `POST
+  /noc/inject` went to the tape of each carrier as the request gave
+  them. Fixed on 31 December 2026: an event has no more aircraft on the
+  ground than flights in its window, each policy is played 1 time, a
+  code of an event is 2 to 8 letters and digits, and its name and its
+  weather are 1 line of 40 characters.
+- **A cell of an exported CSV file could be a formula, and a record of
+  the audit had texts of any length.** Fixed on 31 December 2026: a text
+  that begins with `=`, `+`, `-` or `@` has an apostrophe before it in
+  the CSV, and the result and the refusal of a record are 1 line of 600
+  characters.
+- **A second hello took the trunk of a joined world.** A world that
+  starts again says hello with a new token, and the world gave the trunk
+  to each hello with a known code. The code of a joined world is public.
+  Fixed on 31 December 2026: a hello with the code of a joined world and
+  another token is refused while that world's trunk is up.
+- **The seat of a carrier that the world is started without got its
+  link token.** The token of such a carrier is the token of its name for
+  the life of the link secret, and a person who held the seat 1 time
+  kept it. Fixed on 31 December 2026: the start pack of such a carrier
+  needs the operator's key.
+- **The check of a lever repeated a name of the request at any
+  length.** The error of a field that the lever does not have went to
+  the answer, to the audit and to the tape with the whole name, and a
+  body is 8 MB. Fixed on 31 December 2026: it repeats 40 characters.
+- **The profiles of `skyd -pprof` gave the link secret.**
+  `/debug/pprof/cmdline` gave each argument of the process, and the
+  secret is an argument when it is given as `-link-secret`. The address
+  is a loopback address with no key, which each program of the machine
+  reaches, and a web page whose name was pointed at it. Fixed on 31
+  December 2026: the profiles do not serve the command line, they refuse
+  a request that a page made, and `skyd` warns of a secret on the
+  command line.
+- **A weight of the recovery policy could be `NaN`.** The lever took
+  `passengers=NaN`, and `GET /carrier/XX/recovery` then had no answer.
+  Fixed on 31 December 2026.
+- **A carrier's own node spoke for each carrier at the switch.** The
+  holder of a seat claims its carrier and dials the switch with the
+  pack's token. Down that link it sent a cancellation of another
+  carrier's flight, an availability of it and a reply for its segment,
+  and the switch passed each on to the distribution systems, which
+  applied them. Fixed on 31 December 2026, with the version of jetway after v0.1.144: a link
+  speaks for its own carriers, and the world says for each of its links
+  which carriers those are (`internal/host/links.go`). The test sends 5
+  such messages down the link of a claimed carrier: the switch refuses
+  each, none reaches a distribution system, and an availability of the
+  carrier's own flight goes through.
+
 ## Open: the day and its clock
 
 - **The tables of 14 days that were made before 25 December 2026 are of

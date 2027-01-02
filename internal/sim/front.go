@@ -1,6 +1,7 @@
 package sim
 
 import (
+	"crypto/subtle"
 	"encoding/json"
 	"net/http"
 	"sort"
@@ -34,7 +35,35 @@ func (s *Sim) frontRoutes(mux *http.ServeMux) {
 		api.ConsolePage(iw, r)
 		iw.finish(consoleWayBack("", false))
 	})
-	mux.Handle("/switch/", http.StripPrefix("/switch", mux))
+	mux.Handle("/switch/", http.StripPrefix("/switch", s.switchReads(mux)))
+}
+
+// switchReads is the guard of the switch's API under /switch/. The
+// console's page reads there, and so does each visitor: the status, the
+// messages, the stream. A request that changes the switch, and each
+// request of its admin routes, needs the operator's key. At the root of
+// the address the node's own guard does this (AdminToken), and it does
+// not see a path under the prefix.
+func (s *Sim) switchReads(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		p := r.URL.Path
+		read := r.Method == http.MethodGet || r.Method == http.MethodHead
+		if (strings.HasPrefix(p, "/api/") || p == "/ndc") && (!read || strings.HasPrefix(p, "/api/admin/")) && !s.operatorKey(r) {
+			consoleRefused(w, http.StatusForbidden, "the switch's console is read-only: a change needs the operator's key, in "+secretHeader)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// operatorKey says whether a request has the operator's key, in the
+// world's own header or as a jetway node takes its admin token.
+func (s *Sim) operatorKey(r *http.Request) bool {
+	if s.secretOK(r) {
+		return true
+	}
+	got, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	return ok && got != "" && subtle.ConstantTimeCompare([]byte(got), []byte(s.linkSecret)) == 1
 }
 
 func (s *Sim) serveHome(w http.ResponseWriter, r *http.Request) {

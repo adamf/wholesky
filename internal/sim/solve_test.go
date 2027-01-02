@@ -162,7 +162,9 @@ func TestTheDeskThatSolvesTheDayThroughTheWorldsServer(t *testing.T) {
 		t.Errorf("the plan with a rate: %d %v", code, v["plan"])
 	}
 	// The policy.
-	for _, bad := range []string{"", "passengers", "passengers=11", "cancels=-1", "cancels=x", "speed=2", "auto=maybe"} {
+	// A weight that is not a number is below nothing and over nothing.
+	// The lever took it, and the route of the recovery then had no answer.
+	for _, bad := range []string{"", "passengers", "passengers=11", "cancels=-1", "cancels=x", "speed=2", "auto=maybe", "passengers=NaN", "cost=nan", "morning=-0.5"} {
 		if code, out := call("POST", "/carrier/UA/act", token, airline.Action{Kind: "recovery", Policy: bad}); code != 400 {
 			t.Errorf("the lever took the policy %q: %d %v", bad, code, out)
 		}

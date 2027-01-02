@@ -47,11 +47,9 @@ func (s *seat) raw(ctx context.Context, path string) ([]byte, http.Header, error
 	if err != nil {
 		return nil, nil, err
 	}
-	s.mu.Lock()
-	if s.token != "" {
-		req.Header.Set("X-Seat-Token", s.token)
+	if token := s.tokenFor(path); token != "" {
+		req.Header.Set("X-Seat-Token", token)
 	}
-	s.mu.Unlock()
 	resp, err := s.client.Do(req)
 	if err != nil {
 		return nil, nil, err

@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -162,6 +163,38 @@ func toolsOverHTTP(ctx context.Context, s *seat) (http.Handler, func(), error) {
 	return mux, func() { sess.Close(); cancel() }, nil
 }
 
+// notFromAPage refuses a request that a web page made. The tools have no
+// key: a program that reaches the address runs the airline, and the
+// address is a loopback address for that reason. A browser on the same
+// machine reaches a loopback address for each page that it shows. A page
+// of another site can post to it, and a page whose name was pointed at
+// 127.0.0.1 can read the answers too: the seat's exports, and the token
+// of a role that it made the seat give.
+//
+// A browser says where a request comes from. A request from a page has
+// Origin, or Sec-Fetch-Site with a value other than none and
+// same-origin. A page of a name that was pointed at this address sends
+// that name as Host. A shell and a program send none of these, and their
+// Host is an address or localhost.
+func notFromAPage(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		host := r.Host
+		if h, _, err := net.SplitHostPort(host); err == nil {
+			host = h
+		}
+		host = strings.Trim(host, "[]")
+		site := r.Header.Get("Sec-Fetch-Site")
+		switch {
+		case r.Header.Get("Origin") != "", site != "" && site != "none" && site != "same-origin":
+			http.Error(w, "error: the tools take no request from a web page", http.StatusForbidden)
+		case host != "localhost" && net.ParseIP(host) == nil:
+			http.Error(w, "error: the tools answer at their address, and not at a name", http.StatusForbidden)
+		default:
+			next.ServeHTTP(w, r)
+		}
+	})
+}
+
 // serveHTTP serves the tools on an address until the context ends.
 func serveHTTP(ctx context.Context, s *seat, addr string, started func(net.Addr)) error {
 	h, stop, err := toolsOverHTTP(ctx, s)
@@ -176,7 +209,7 @@ func serveHTTP(ctx context.Context, s *seat, addr string, started func(net.Addr)
 	if started != nil {
 		started(ln.Addr())
 	}
-	srv := &http.Server{Handler: ui.Secure(h)}
+	srv := &http.Server{Handler: ui.Secure(notFromAPage(h)), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		<-ctx.Done()
 		srv.Close() //nolint:errcheck

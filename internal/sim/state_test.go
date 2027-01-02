@@ -32,7 +32,8 @@ func TestStateSurvivesARestart(t *testing.T) {
 	if err := s.Airline.SetManual(code, token, "ops", true); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Claim(code); err != nil {
+	claimed, err := s.Claim(code)
+	if err != nil {
 		t.Fatal(err)
 	}
 	s.SetNodeURL(code, "http://node.example:8080")
@@ -72,8 +73,11 @@ func TestStateSurvivesARestart(t *testing.T) {
 	if out, back := s2.tariff.EffectiveMultiplier(code, f.From, f.To), s2.tariff.EffectiveMultiplier(code, f.To, f.From); out != 0.85 || back != 0.85 {
 		t.Errorf("the filed fare after restart: ×%.2f out, ×%.2f back", out, back)
 	}
-	if pack, err := s2.Pack(code); err != nil || pack.Token != linkToken("keep", code) {
-		t.Errorf("pack after restart: %+v %v", pack, err)
+	// The token of the claim is in the state file, and the holder's node
+	// has its link after the restart. It is the claim's own token, and
+	// not the token of the carrier's name (claim_token_test.go).
+	if pack, err := s2.Pack(code); err != nil || pack.Token != claimed.Token || pack.Token == linkToken("keep", code) {
+		t.Errorf("the pack after the restart has the token %q, %v: want the token of the claim %q", pack.Token, err, claimed.Token)
 	}
 }
 

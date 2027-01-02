@@ -84,6 +84,9 @@ type nocEvent struct {
 	Name       string   `json:"name,omitempty"`
 }
 
+// eventCode is the airport, the carrier or the flight of an event.
+var eventCode = regexp.MustCompile(`^[A-Z0-9]{2,8}$`)
+
 // placeCode is the code of an airport or a centre: 2 to 5 letters and
 // digits.
 var placeCode = regexp.MustCompile(`^[A-Z0-9]{2,5}$`)
@@ -533,6 +536,16 @@ func (s *Sim) applyInject(ctx context.Context, ev nocEvent) (string, error) {
 	if ev.In < 0 || ev.Duration < 0 {
 		return "", fmt.Errorf("an event starts in 0 minutes or more and lasts 0 minutes or more: in is %d and duration is %d. With no duration it lasts 180 minutes", ev.In, ev.Duration)
 	}
+	// Anyone adds an event, and its texts go to the tape of each carrier
+	// that it touches, where a model reads them. A code is a code, and a
+	// name is a short text with no line break.
+	ev.Flight = strings.ToUpper(strings.TrimSpace(ev.Flight))
+	for what, code := range map[string]string{"airport": ev.Airport, "carrier": ev.Carrier, "flight": ev.Flight} {
+		if code != "" && !eventCode.MatchString(code) {
+			return "", fmt.Errorf("the %s of an event is a code of 2 to 8 letters and digits", what)
+		}
+	}
+	ev.Name, ev.Wx = airline.FreeText(ev.Name, 40), airline.FreeText(ev.Wx, 40)
 	if ev.Start == 0 {
 		ev.Start = int(pos) + ev.In
 	}
@@ -1486,9 +1499,13 @@ func (w seatWorld) Project(ctx context.Context, code string, raw json.RawMessage
 	}
 	pols := noc.Policies()
 	if len(req.Policies) > 0 {
+		// Each policy is played 1 time. A request named a policy as many
+		// times as its body had room for, and each was played.
 		pols = nil
+		named := map[string]bool{}
 		for _, name := range req.Policies {
-			if p, ok := noc.PolicyByName(name); ok {
+			if p, ok := noc.PolicyByName(name); ok && !named[p.Name] {
+				named[p.Name] = true
 				pols = append(pols, p)
 			}
 		}

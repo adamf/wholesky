@@ -709,8 +709,9 @@ func Start(ctx context.Context, c world.Carrier, flights []world.Flight, opts Op
 	if c.Format == "edifact" {
 		format = store.FormatEDIFACT
 	}
+	// The link to the switch is a relay: each carrier is behind it.
 	gw.AddPeer(&gateway.Peer{
-		Name: "net", Format: format, TTYAddress: opts.WatchAddress,
+		Name: "net", Format: format, TTYAddress: opts.WatchAddress, SpeaksFor: RelayLink(),
 	})
 	t := &Tenant{
 		Carrier: c, Gateway: gw, Store: st, Inventory: inv, controller: rm,

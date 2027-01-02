@@ -23,7 +23,6 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
-	"net/http/pprof"
 	"os"
 	"os/signal"
 	"runtime/debug"
@@ -119,13 +118,7 @@ func run() error {
 			os.Exit(2)
 		}
 		go func() {
-			mux := http.NewServeMux()
-			mux.HandleFunc("/debug/pprof/", pprof.Index)
-			mux.HandleFunc("/debug/pprof/cmdline", pprof.Cmdline)
-			mux.HandleFunc("/debug/pprof/profile", pprof.Profile)
-			mux.HandleFunc("/debug/pprof/symbol", pprof.Symbol)
-			mux.HandleFunc("/debug/pprof/trace", pprof.Trace)
-			srv := &http.Server{Addr: *pprofAddr, Handler: mux, ReadHeaderTimeout: 10 * time.Second}
+			srv := &http.Server{Addr: *pprofAddr, Handler: profiles(), ReadHeaderTimeout: 10 * time.Second}
 			if err := srv.ListenAndServe(); err != nil {
 				slog.Error("pprof listener ended", "err", err)
 			}
@@ -137,6 +130,11 @@ func run() error {
 		level = slog.LevelDebug
 	}
 	log := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: level}))
+	if given(flag.CommandLine, "link-secret") {
+		// An argument of a process is in the list of processes, which each
+		// user of the machine reads.
+		log.Warn("the link secret is on the command line, where each user of this machine can read it: give it in SKYD_LINK_SECRET")
+	}
 
 	b, err := os.ReadFile(*worldPath)
 	if err != nil {

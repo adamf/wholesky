@@ -147,17 +147,27 @@ func (s *Sim) publicHostPort(ctx context.Context, addr string) error {
 	return s.publicHost(ctx, host)
 }
 
-// clientIP is who is asking, through Fly's proxy or not.
+// clientIP is the address that a request counts against in the limits
+// of 1 act per address. It is the address of the connection. A proxy of
+// the deployment connects from an address that the internet cannot
+// reach, and names the visitor in a header: Fly-Client-IP from the proxy
+// of Fly, or the last address of X-Forwarded-For, which is the one that
+// the proxy next to this world added. A header of a connection from the
+// internet is the word of the visitor, and is not read. A visitor behind
+// a proxy that connects from a public address counts as that proxy.
 func clientIP(r *http.Request) string {
-	if ip := r.Header.Get("Fly-Client-IP"); ip != "" {
-		return ip
-	}
-	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-		return strings.TrimSpace(strings.Split(xff, ",")[0])
-	}
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
-		return r.RemoteAddr
+		host = r.RemoteAddr
+	}
+	if ip := net.ParseIP(host); ip == nil || !privateIP(ip) {
+		return host
+	}
+	if ip := strings.TrimSpace(r.Header.Get("Fly-Client-IP")); ip != "" {
+		return ip
+	}
+	if xff := strings.Split(r.Header.Get("X-Forwarded-For"), ","); strings.TrimSpace(xff[len(xff)-1]) != "" {
+		return strings.TrimSpace(xff[len(xff)-1])
 	}
 	return host
 }

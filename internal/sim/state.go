@@ -38,7 +38,10 @@ type worldState struct {
 	Peers    map[string]json.RawMessage `json:"peers,omitempty"`
 	Seats    []airline.SeatState        `json:"seats"`
 	External []string                   `json:"external"`
-	Nodes    map[string]string          `json:"nodes"`
+	// Claims is the link token of each claim, by carrier. The file has
+	// mode 0600, as for the seat tokens.
+	Claims map[string]string `json:"claims,omitempty"`
+	Nodes  map[string]string `json:"nodes"`
 	// Worlds are the joined worlds' hellos, with the side this world took.
 	Worlds []savedWorld `json:"worlds"`
 	// Economy is the calendar and what was done to the market: the day the
@@ -248,6 +251,36 @@ func (s *Sim) stopState() {
 	s.state.writing.Unlock()
 }
 
+// restoreClaims puts back the carriers that the state file has as run by
+// a node of their holder, each with the token of its claim. A carrier of
+// this machine is claimed again with that token, so the holder's node
+// keeps its link. A file of a version before the tokens names a carrier
+// and no token: that claim gets a new token, and its holder reads the
+// pack again. On a machine that has the switches and not the carrier,
+// the switches get the token that the carrier's machine gave.
+func (s *Sim) restoreClaims(external []string, claims map[string]string) {
+	for _, code := range external {
+		token := claims[code]
+		if _, ok := s.Tenants[code]; ok {
+			if _, err := s.claimWith(code, token); err != nil {
+				s.log.Warn("claim not restored", "carrier", code, "err", err)
+			}
+			continue
+		}
+		s.externalMu.Lock()
+		s.external[code] = true
+		if token != "" {
+			s.claimToken[code] = token
+		}
+		s.externalMu.Unlock()
+		if token != "" {
+			for _, sw := range s.Switches {
+				sw.SetPeerToken(code, token)
+			}
+		}
+	}
+}
+
 // snapshot is the state now.
 func (s *Sim) snapshot() worldState {
 	st := worldState{SavedAt: time.Now(), Nodes: map[string]string{}}
@@ -257,6 +290,12 @@ func (s *Sim) snapshot() worldState {
 	s.externalMu.RLock()
 	for code := range s.external {
 		st.External = append(st.External, code)
+	}
+	for code, token := range s.claimToken {
+		if st.Claims == nil {
+			st.Claims = map[string]string{}
+		}
+		st.Claims[code] = token
 	}
 	for code, u := range s.nodeURL {
 		st.Nodes[code] = u
@@ -459,17 +498,7 @@ func (s *Sim) restoreState(ctx context.Context) {
 	if s.Airline != nil {
 		s.Airline.Restore(st.Seats)
 	}
-	for _, code := range st.External {
-		if _, ok := s.Tenants[code]; ok {
-			if _, err := s.Claim(code); err != nil {
-				s.log.Warn("claim not restored", "carrier", code, "err", err)
-			}
-		} else {
-			s.externalMu.Lock()
-			s.external[code] = true
-			s.externalMu.Unlock()
-		}
-	}
+	s.restoreClaims(st.External, st.Claims)
 	for code, u := range st.Nodes {
 		s.SetNodeURL(code, u)
 	}

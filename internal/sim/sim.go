@@ -574,9 +574,12 @@ type Sim struct {
 	switchOf map[string]string
 	// nodeURL is where an external carrier's own node answers HTTP, when
 	// its seat gave one, so the world can keep its ground story's hours.
-	nodeURL      map[string]string
-	coreURL      string
-	external     map[string]bool
+	nodeURL  map[string]string
+	coreURL  string
+	external map[string]bool
+	// claimToken is the link token of each carrier that a seat claimed.
+	// A claim makes one, and it holds until the carrier is given back.
+	claimToken   map[string]string
 	linkSecret   string
 	publicSwitch string
 	announced    sync.Map
@@ -978,7 +981,7 @@ func bootBase(ctx context.Context, m *world.Manifest, opts Options, withSwitch b
 			}
 		}
 	}
-	s.external = map[string]bool{}
+	s.external, s.claimToken = map[string]bool{}, map[string]string{}
 	for _, d := range opts.External {
 		if d = strings.ToUpper(strings.TrimSpace(d)); d != "" {
 			s.external[d] = true
@@ -1087,6 +1090,15 @@ func bootBase(ctx context.Context, m *world.Manifest, opts Options, withSwitch b
 	}
 	s.Switch = sw
 	s.Switches = []*node.Node{sw}
+	// The world's address is the address of this switch, and the switch
+	// has the API of a jetway node: it books, it takes an order, it sends
+	// a stored message again, and it exports its records. Those are the
+	// operator's. With the token set, the node refuses each change and
+	// each read of its records without the operator's key. The console's
+	// page reads under /switch/ (frontRoutes).
+	if sw.API != nil {
+		sw.API.AdminToken = s.linkSecret
+	}
 	if err := sw.Start(ctx); err != nil {
 		s.Stop()
 		return nil, err
@@ -3250,7 +3262,7 @@ func (s *Sim) rememberSwitch(code, internal, public, coreURL string) {
 // switches are elsewhere.
 func (s *Sim) setToken(code, token string) {
 	for _, sw := range s.Switches {
-		sw.SetPeerToken(code, token)
+		sw.SetPeerToken(code, s.switchToken(code, token))
 	}
 	s.externalMu.RLock()
 	core := s.coreURL
@@ -3266,24 +3278,73 @@ func (s *Sim) setToken(code, token string) {
 	}
 }
 
+// switchToken is the token that a switch asks of a hello in a carrier's
+// name: the token of the claim, or with no claim the token of the
+// world's own tenant. The link listener refuses a name that has no
+// token. A carrier that is given back gets the tenant's token again.
+func (s *Sim) switchToken(code, claim string) string {
+	if claim != "" {
+		return claim
+	}
+	return linkToken(s.linkSecret, code)
+}
+
+// packToken is the link token in a carrier's start pack: the token of
+// its claim. A carrier that the world was started without (-external)
+// has no claim, and its token is the token of its name.
+func (s *Sim) packToken(code string) string {
+	s.externalMu.RLock()
+	defer s.externalMu.RUnlock()
+	return s.switchToken(code, s.claimToken[code])
+}
+
+// newClaimToken makes the link token of 1 claim: 128 bits from the
+// system's source, as 32 characters.
+func newClaimToken() string {
+	b := make([]byte, 16)
+	rand.Read(b) //nolint:errcheck
+	return hex.EncodeToString(b)
+}
+
 // Claim hands a carrier this world runs to someone's own node: the tenant
 // is severed from the switch and stops being driven, every switch demands
-// the carrier's token on the hello from now on, and the start pack comes
+// the claim's token on the hello from now on, and the start pack comes
 // back. The seat that holds the carrier is the one that may claim it.
-func (s *Sim) Claim(code string) (*StartPack, error) {
+//
+// The token is the claim's own. The token of the carrier's name is the
+// token of the world's own tenant, and no pack has it: a person who had
+// a claim before would hold the link of the tenant and of each later
+// claim. A claim of a carrier that is claimed already keeps its token.
+func (s *Sim) Claim(code string) (*StartPack, error) { return s.claimWith(code, "") }
+
+// claimWith is Claim with the token that the state file kept for the
+// claim. With no token it makes one.
+func (s *Sim) claimWith(code, token string) (*StartPack, error) {
 	code = strings.ToUpper(code)
 	t, ok := s.Tenants[code]
 	if !ok {
 		if s.External(code) {
-			return s.Pack(code)
+			// No claim: the pack of this carrier is the operator's
+			// (servePack).
+			return nil, fmt.Errorf("this world was started without %s: its start pack is the operator's, at GET /carrier/%s/pack with the operator's key", code, code)
 		}
 		return nil, fmt.Errorf("this machine does not run %s", code)
 	}
 	s.externalMu.Lock()
+	if token == "" {
+		token = s.claimToken[code]
+	}
+	if token == "" {
+		token = newClaimToken()
+	}
+	fresh := s.claimToken[code] != token
 	s.external[code] = true
+	s.claimToken[code] = token
 	s.externalMu.Unlock()
 	t.Sever()
-	s.setToken(code, linkToken(s.linkSecret, code))
+	if fresh {
+		s.setToken(code, token)
+	}
 	s.saveState()
 	if s.Airline != nil {
 		s.Airline.Emit(code, "seat", code+" handed to an external node: the tenant is severed, the switch wants the token", nil)
@@ -3301,6 +3362,7 @@ func (s *Sim) Unclaim(code string) error {
 	}
 	s.externalMu.Lock()
 	delete(s.external, code)
+	delete(s.claimToken, code)
 	s.externalMu.Unlock()
 	s.setToken(code, "")
 	t.Restore()
@@ -3398,8 +3460,10 @@ func (s *Sim) Pack(designator string) (*StartPack, error) {
 	cfg.HTTP.Addr = ":8080"
 	cfg.HTTP.Console = true
 	cfg.Ingress = nil
-	cfg.Peers = []config.Peer{{Name: firstDesignator, Carrier: firstDesignator, TTYAddress: firstTTY, Format: "typeb",
-		Token: linkToken(s.linkSecret, code), Egress: config.Egress{Type: "link_dial", Addr: switchAddr, Role: "carrier"}}}
+	// The node's link to the switch is a relay: the replies of each other
+	// carrier and the words of the distribution systems come down it.
+	cfg.Peers = []config.Peer{{Name: firstDesignator, Carrier: firstDesignator, TTYAddress: firstTTY, Format: "typeb", SpeaksFor: host.RelayLink(),
+		Token: s.packToken(code), Egress: config.Egress{Type: "link_dial", Addr: switchAddr, Role: "carrier"}}}
 	for _, g := range s.GDSes {
 		cfg.Peers = append(cfg.Peers, config.Peer{Name: g.Designator, Carrier: g.Designator, TTYAddress: g.Address, Format: "typeb", Egress: config.Egress{Type: "via", Via: firstDesignator}})
 	}
@@ -3427,12 +3491,12 @@ func (s *Sim) Pack(designator string) (*StartPack, error) {
 	if err := world.WriteSSIM(&ssim, sub, s.dateOf(designator)); err != nil {
 		return nil, err
 	}
-	return &StartPack{Carrier: code, Name: c.Name, Hub: c.Hub, Switch: switchAddr, Token: linkToken(s.linkSecret, code), Flights: len(s.timetable(code)),
+	return &StartPack{Carrier: code, Name: c.Name, Hub: c.Hub, Switch: switchAddr, Token: s.packToken(code), Flights: len(s.timetable(code)),
 		ConfigYAML: string(y), SSIM: ssim.String(), Notes: []string{
 			"Save the YAML as carrier.yaml and the SSIM as " + strings.ToLower(code) + ".ssim beside it, then: jetwayd -config carrier.yaml. The node dials the world's switch with link_dial and the token; the world's distribution systems sell into your inventory over the same link.",
 			"The ops block makes your node a carrier: departure control opens your flights from your own name lists, the aircraft's OOOI reports from the world's datalink become the MVTs the globe draws, the towers' and the Network Manager's messages are filed. The ground story -- sending the PNL, checking in, closing the door -- is yours to drive from the console or the API.",
 			"The schedule is the SSIM file; load it into whatever you run, or read it with jetway's pkg/ssim.",
-			"The token is this world's for this carrier and changes when the world restarts unless it was booted with -link-secret.",
+			"The token is the token of this claim. It holds until the carrier is given back to the world, and a later claim has another.",
 			"Would rather watch than work the counter? POST /carrier/" + code + "/node {\"url\": \"http://your-node:8080\"} with the seat's token and the world keeps your ground story's hours: the name list three hours out, the counter, the door and the load at forty-five minutes.",
 		}}, nil
 }
@@ -3482,9 +3546,38 @@ func (s *Sim) serveClaim(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(pack) //nolint:errcheck
 }
 
-// servePack hands out a carrier's start pack.
+// servePack is GET /carrier/{XX}/pack: the start pack of a carrier that a
+// node of its holder runs. The pack has the link token, and a hello with
+// that token takes the carrier's link. It is for the holder of the seat,
+// with the seat's own token, and for the operator. Before, it answered
+// each request.
 func (s *Sim) servePack(w http.ResponseWriter, r *http.Request) {
-	pack, err := s.Pack(r.PathValue("carrier"))
+	code := strings.ToUpper(r.PathValue("carrier"))
+	if !s.secretOK(r) {
+		// The seat is on the machine that runs the carrier.
+		if _, local := s.Tenants[code]; !local && s.ConsoleProxy != nil {
+			if s.ConsoleProxy(w, r, code) {
+				return
+			}
+		}
+		// A carrier that the world was started without (-external) has no
+		// claim. Its token is the token of its name, for the life of the
+		// link secret, and a person who held its seat 1 time would keep
+		// it. Its pack is the operator's, who gives it to the person who
+		// runs the carrier.
+		_, tenant := s.Tenants[code]
+		if !tenant || s.Airline == nil || !s.Airline.Authorised(code, r.Header.Get("X-Seat-Token")) {
+			reason := "the start pack of " + code + " has its link token: it needs the token of the seat, in X-Seat-Token, or the operator's key, in " + secretHeader
+			if !tenant && s.External(code) {
+				reason = "this world was started without " + code + ", and the start pack of such a carrier is the operator's: it needs the operator's key, in " + secretHeader
+			}
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusForbidden)
+			json.NewEncoder(w).Encode(map[string]string{"error": reason}) //nolint:errcheck
+			return
+		}
+	}
+	pack, err := s.Pack(code)
 	if err != nil {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusConflict)
@@ -4314,11 +4407,11 @@ func buildSwitch(ctx context.Context, m *world.Manifest, opts Options, k, n int,
 	if k == 0 {
 		for j := 1; j < n; j++ {
 			d, t := switchIdentity(j, worldCodeOf(opts))
-			cfg.Peers = append(cfg.Peers, config.Peer{Name: d, Carrier: d, TTYAddress: t, Format: "typeb", Trunk: true,
+			cfg.Peers = append(cfg.Peers, config.Peer{Name: d, Carrier: d, TTYAddress: t, Format: "typeb", Trunk: true, SpeaksFor: host.RelayLink(),
 				Egress: config.Egress{Type: "tcp_accept"}})
 		}
 	} else {
-		cfg.Peers = append(cfg.Peers, config.Peer{Name: firstDesignator, Carrier: firstDesignator, TTYAddress: firstTTY, Format: "typeb", Trunk: true,
+		cfg.Peers = append(cfg.Peers, config.Peer{Name: firstDesignator, Carrier: firstDesignator, TTYAddress: firstTTY, Format: "typeb", Trunk: true, SpeaksFor: host.RelayLink(),
 			Egress: config.Egress{Type: "link_dial", Addr: trunkTo, Role: "switch"}})
 	}
 
@@ -4401,7 +4494,8 @@ func (s *Sim) buildGDSNode(ctx context.Context, m *world.Manifest, g *GDSNode,
 	}
 	client.OnUp = func() { g.up.Store(true) }
 	_, netTTY := switchIdentity(0, s.worldCode)
-	gw.AddPeer(&gateway.Peer{Name: "net", Format: store.FormatTypeB, TTYAddress: netTTY})
+	// The link to the switch is a relay: each carrier is behind it.
+	gw.AddPeer(&gateway.Peer{Name: "net", Format: store.FormatTypeB, TTYAddress: netTTY, SpeaksFor: host.RelayLink()})
 	for _, c := range m.Carriers {
 		format := store.FormatTypeB
 		if c.Format == "edifact" {

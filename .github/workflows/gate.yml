@@ -8,6 +8,10 @@ on:
     branches: [main]
   pull_request:
 
+# The token of each job reads the repository and no more.
+permissions:
+  contents: read
+
 jobs:
   fly-a-day:
     runs-on: ubuntu-latest

@@ -2193,7 +2193,10 @@ open to a switch anywhere on the internet. The steps are:
 1. `skyd -external BA` boots the world without the tenant of BA. The
    addresses of BA stay in the routing table of the switch. The distribution
    systems sell into them as before.
-2. `GET /carrier/BA/pack` gives a player the start pack of BA. The pack
+2. `GET /carrier/BA/pack` gives the operator the start pack of BA, with
+   the operator's key in `X-Skyd-Secret`. The operator gives the pack to
+   the person who runs BA. For a carrier that a seat claimed, the answer
+   to the claim is the pack, and the seat's token reads it again. The pack
    contains the jetway configuration, the schedule of BA as a Standard
    Schedules Information Manual (SSIM) file (`worldc -ssim`), and the tariff
    for its markets. The configuration contains the identity and the teletype
@@ -2260,8 +2263,9 @@ There are 2 ways to start:
 
 - **Claim a running carrier.** Take the seat, then send
   `POST /carrier/BA/claim` with the seat token. The world severs the tenant
-  of BA from the switch. Every switch then demands the link token of BA on the
-  hello. jetway v0.1.87 sets the token at runtime and cuts the old link. The
+  of BA from the switch. Every switch then demands the link token of the
+  claim on the hello. The token is new for each claim, and it holds until
+  the carrier is given back. jetway v0.1.87 sets the token at runtime and cuts the old link. The
   response is the start pack. It contains the jetway configuration as YAML for
   `jetwayd -config`, the token and the switch address. It also contains the
   schedule of BA as an SSIM file, and the notes. `POST /carrier/BA/unclaim`
@@ -2272,9 +2276,10 @@ There are 2 ways to start:
 A world whose switches listen on the internet takes a node from any
 place. The switches of the hosted demo did, on ports 7000 and 7001, until
 the demo was stopped. The pack names the
-switch that homes your carrier. A world that is given its link secret
-(`-link-secret`) keeps it across a restart, and a token
-therefore survives a restart. The token check in jetway v0.1.86 refuses a
+switch that homes your carrier. The token of a claim is in the state file
+(`-state`), and survives a restart with it. The token of a carrier that
+the world starts without is made from the link secret, and survives a
+restart of a world that is given its secret (`SKYD_LINK_SECRET`). The token check in jetway v0.1.86 refuses a
 node that names a carrier without its token, before any message.
 
 Your node is a carrier as well as a gateway. The `ops:` block of the pack
@@ -2343,7 +2348,7 @@ loopback:
 
 ```sh
 go run ./cmd/skyd -world /tmp/world.json -external BA -link-secret dev -allow-private-peers -console :8080 &
-curl -s localhost:8080/carrier/BA/pack | jq -r .config_yaml > ba.yaml
+curl -s -H "X-Skyd-Secret: dev" localhost:8080/carrier/BA/pack | jq -r .config_yaml > ba.yaml
 cd ../jetway && go run ./cmd/jetwayd -config ../wholesky/ba.yaml
 ```
 

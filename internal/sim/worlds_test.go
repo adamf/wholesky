@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -68,7 +69,9 @@ func TestTwoWorldsJoinAndSellEachOthersFlights(t *testing.T) {
 	if err != nil {
 		t.Fatalf("world bravo: %v", err)
 	}
-	defer b.Stop()
+	// Bravo stops 1 time: at the end, or before it says hello again.
+	stopBravo := sync.OnceFunc(b.Stop)
+	defer stopBravo()
 
 	// The trunk comes up on both sides, named for the other world's switch.
 	deadline := time.Now().Add(60 * time.Second)
@@ -197,6 +200,17 @@ func TestTwoWorldsJoinAndSellEachOthersFlights(t *testing.T) {
 	bHello = a.foreign["1Z"].Hello
 	a.foreignMu.RUnlock()
 	bHello.Token = "after-a-restart"
+	// While bravo's trunk is up, a hello with bravo's code and another
+	// token is not bravo's: alpha does not give the trunk to it
+	// (rehello_test.go). Bravo stops, as for a restart, and its trunk
+	// goes down. Then alpha takes the new token.
+	if err := a.joinWorld(ctx, bHello, true); err == nil {
+		t.Fatal("alpha took a new token for bravo's trunk while the trunk was up")
+	}
+	stopBravo()
+	if !liveOnSwitch(a, "1Z", false, 20*time.Second) {
+		t.Fatal("bravo's trunk is still up on alpha 20 s after bravo stopped")
+	}
 	if err := a.joinWorld(ctx, bHello, true); err != nil {
 		t.Fatalf("re-join: %v", err)
 	}

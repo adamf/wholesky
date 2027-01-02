@@ -175,12 +175,19 @@ func (m *Model) Realise(sc Scenario, u []float64, trial uint64) Realisation {
 		case KindSickout:
 			r.SickRate = math.Max(r.SickRate, e.Rate.Quantile(v[3]))
 		case KindAOG:
-			n := int(math.Round(e.Rate.Quantile(v[3])))
 			var window []world.Flight
 			for _, f := range m.flights {
 				if f.DepMin >= onset && f.DepMin < onset+dur {
 					window = append(window, f)
 				}
+			}
+			// The count is the request's number. No more aircraft are on
+			// the ground than flights are in the window: a count of 1e18
+			// made a loop of 1e18 turns in each play, and a number that
+			// is not one has no count.
+			n := 0
+			if q := e.Rate.Quantile(v[3]); q > 0 {
+				n = int(math.Round(math.Min(q, float64(len(window)))))
 			}
 			for k := 0; k < n && len(window) > 0; k++ {
 				x := int(hashU(pick, uint64(k), trial) % uint64(len(window)))

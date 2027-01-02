@@ -62,6 +62,10 @@ var actionFields = func() map[string]bool {
 	return out
 }()
 
+// MaxNameChars is the most characters of a name of the request that an
+// error of the check repeats: the kind of a lever, or the name of a field.
+const MaxNameChars = 40
+
 // ActionOf is the lever of a kind, from the table of the levers.
 func ActionOf(kind string) (ActionInfo, bool) {
 	for _, a := range Actions {
@@ -112,7 +116,7 @@ func CheckAction(raw map[string]json.RawMessage) error {
 		if kind == "" {
 			return fmt.Errorf("a lever needs its kind: %s", strings.Join(kinds, ", "))
 		}
-		return fmt.Errorf("no lever %q: the levers are %s", kind, strings.Join(kinds, ", "))
+		return fmt.Errorf("no lever %q: the levers are %s", FreeText(kind, MaxNameChars), strings.Join(kinds, ", "))
 	}
 	takes := map[string]Field{}
 	names := make([]string, 0, len(info.Fields))
@@ -133,7 +137,10 @@ func CheckAction(raw map[string]json.RawMessage) error {
 	sort.Strings(has)
 	for _, name := range has {
 		if !actionFields[name] {
-			return fmt.Errorf("the lever %s has no field %q: it takes %s", kind, name, list)
+			// The name is the request's own text, and the error goes to the
+			// answer, to the audit and to the tape. A name was repeated to
+			// the size of the body, which is 8 MB.
+			return fmt.Errorf("the lever %s has no field %q: it takes %s", kind, FreeText(name, MaxNameChars), list)
 		}
 		if _, ok := takes[name]; !ok && given(raw[name]) {
 			return fmt.Errorf("the lever %s does not take %s: it takes %s (%s)", kind, name, list, info.Needs)

@@ -58,6 +58,20 @@ func cell(v any) string {
 	return fmt.Sprint(v)
 }
 
+// notAFormula is a text as a cell of a CSV file that a spreadsheet opens.
+// A spreadsheet reads a cell that begins with =, +, - or @ as a formula,
+// and a formula can ask another program for data. A holder gives its own
+// name, and the name is a cell of the audit. Such a text gets an
+// apostrophe before it, which a spreadsheet shows as text. A number is
+// not a text, and a number below 0 stays as it is. The JSON lines have
+// the text as it was given.
+func notAFormula(text string) string {
+	if text != "" && strings.ContainsRune("=+-@\t\r", rune(text[0])) {
+		return "'" + text
+	}
+	return text
+}
+
 // WriteCSV writes a table as CSV: a line of the columns' names, and a
 // line for each row. An empty cell is an empty field.
 func (t *Table) WriteCSV(w io.Writer) error {
@@ -71,6 +85,9 @@ func (t *Table) WriteCSV(w io.Writer) error {
 			rec[i] = ""
 			if i < len(row) {
 				rec[i] = cell(row[i])
+				if text, ok := row[i].(string); ok {
+					rec[i] = notAFormula(text)
+				}
 			}
 		}
 		if err := cw.Write(rec); err != nil {

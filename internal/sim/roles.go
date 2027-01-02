@@ -410,14 +410,18 @@ func (c *Core) token(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	code := strings.ToUpper(req.Carrier)
+	// A request with no token gives the carrier back to the world: the
+	// switches ask for the token of the region's own tenant again.
 	for _, sw := range c.Sim.Switches {
-		sw.SetPeerToken(code, req.Token)
+		sw.SetPeerToken(code, c.Sim.switchToken(code, req.Token))
 	}
 	c.Sim.externalMu.Lock()
 	if req.Token == "" {
 		delete(c.Sim.external, code)
+		delete(c.Sim.claimToken, code)
 	} else {
 		c.Sim.external[code] = true
+		c.Sim.claimToken[code] = req.Token
 	}
 	c.Sim.externalMu.Unlock()
 	w.WriteHeader(http.StatusNoContent)

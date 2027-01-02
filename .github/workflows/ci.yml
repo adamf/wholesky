@@ -8,6 +8,10 @@ on:
     branches: [main]
   pull_request:
 
+# The token of each job reads the repository and no more.
+permissions:
+  contents: read
+
 # The tests fly 1 named day. Who comes for a flight, which aircraft goes
 # technical and what the weather does are drawn from the date, and a world
 # that names no day flies the day 30 days after today. With that day the

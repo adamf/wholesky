@@ -28,7 +28,9 @@ func TestClaimHandsARunningCarrierToANode(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !s.External(code) || !tn.Severed() || pack.Token != linkToken("claim", code) {
+	// The token is the claim's own, and not the token of the carrier's
+	// name, which the world's own tenant has (claim_token_test.go).
+	if !s.External(code) || !tn.Severed() || len(pack.Token) != 32 || pack.Token == linkToken("claim", code) {
 		t.Fatalf("after the claim: external %v severed %v pack %+v", s.External(code), tn.Severed(), pack)
 	}
 	found := false
