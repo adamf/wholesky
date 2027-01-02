@@ -107,6 +107,17 @@ func TestTheDeskSwapsAnAircraftThatIsDueItsCheck(t *testing.T) {
 	if got := actions(s, "UA", "has its check"); len(got) != 2 {
 		t.Fatalf("the desk did not look in the next hour: %q", got)
 	}
+	// The test names the delay that it needs: UA1 is 30 minutes late on
+	// each of the 7 days. Each other flight has the draw of the world.
+	// Until 1 January 2027 the test took UA1 late from the luck of the
+	// draw, and the draw's new sizes had UA1 on time.
+	one := m.Flights[0]
+	s.draw = func(f world.Flight, day time.Time) (int, int) {
+		if f.Carrier == one.Carrier && f.Number == one.Number && f.From == one.From {
+			return 30, 30
+		}
+		return delayFor(f, day)
+	}
 	swaps := []int{1}
 	for day := 2; day <= 8; day++ {
 		s.clock.Sync(time.Now(), 0, 0)

@@ -212,12 +212,12 @@ func (s *Sim) planDate() time.Time {
 // world's day number.
 func (s *Sim) planNewDay() {
 	if s.calendar && s.econ != nil {
-		s.utcPlan().RebuildOn(s.Manifest, delayFor, s.planDate())
+		s.utcPlan().RebuildOn(s.Manifest, s.drawOf(), s.planDate())
 		return
 	}
 	// With no day number the plan moves its own date on by 1 day, when
 	// it has one.
-	s.utcPlan().Rebuild(s.Manifest, delayFor)
+	s.utcPlan().Rebuild(s.Manifest, s.drawOf())
 }
 
 // syncCalendar gives the plan the date of the world's day, when the
@@ -228,13 +228,13 @@ func (s *Sim) syncCalendar() {
 	if !s.calendar || !s.planned() {
 		return
 	}
-	s.utcPlan().SetCalendar(s.Manifest, delayFor, s.planDate())
+	s.utcPlan().SetCalendar(s.Manifest, s.drawOf(), s.planDate())
 	// The plan of the day before, of a world by the local clock, has the
 	// date before it.
 	s.od.mu.RLock()
 	was := s.od.was
 	s.od.mu.RUnlock()
 	if was != nil {
-		was.SetCalendar(s.Manifest, delayFor, s.planDate().AddDate(0, 0, -1))
+		was.SetCalendar(s.Manifest, s.drawOf(), s.planDate().AddDate(0, 0, -1))
 	}
 }

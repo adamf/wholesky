@@ -1314,12 +1314,29 @@ func (t *Tenant) taxiOf(f world.Flight) (out, in int) {
 	return t.taxi(f)
 }
 
+// estimate is the time at which a flight that leaves delayMin minutes
+// late lands, for its movement message: the scheduled arrival and the
+// minutes that the day has the flight land late, or before its time
+// (Options.InboundDelay). A leg of a schedule with an allowance flies
+// less than its block on most days, and the day knows it when the leg
+// leaves. A tenant with no such figure estimates the scheduled arrival
+// and the delay of the departure. Until 1 January 2027 each estimate was
+// that: it was later than the landing for 3 legs in 4, by 7 minutes at
+// the middle.
+func (t *Tenant) estimate(f world.Flight, day time.Time, delayMin int) time.Time {
+	late := delayMin
+	if t.inboundDelay != nil {
+		late = t.inboundDelay(f, day)
+	}
+	return day.Add(time.Duration(f.ArrMin+late) * time.Minute)
+}
+
 // Depart emits the movement message for a flight leaving now.
 func (t *Tenant) Depart(ctx context.Context, f world.Flight, day time.Time, reg string, delayMin int) error {
 	dep := day.Add(time.Duration(f.DepMin+delayMin) * time.Minute)
 	out, _ := t.taxiOf(f)
 	off := dep.Add(time.Duration(out) * time.Minute)
-	eta := day.Add(time.Duration(f.ArrMin+delayMin) * time.Minute)
+	eta := t.estimate(f, day, delayMin)
 	m := &mvt.Message{
 		Kind:         mvt.KindMVT,
 		Flight:       f.Carrier + strings.TrimLeft(f.Number, "0"),

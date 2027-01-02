@@ -3157,32 +3157,39 @@ world by the local clock has 28,157 aircraft where it had 27,521.
 Ryanair has 711 where it had 693, and the tables of the flown flights
 have 647.
 
-A world of 8 carriers by the local clock was flown from a Monday to
-20:24 UTC of the Tuesday, 26 January 2027, before the rule of the short
-wait for the runway. 79 legs in 100 of Ryanair were flown in their
-block, and the middle leg was 7 minutes under it. The table has the
-legs of Ryanair that landed less than 15 minutes late, and those that
-left less than 15 minutes late, by the place of the leg in the line of
-its aircraft. The row with no allowance is of a world of the stream
-"fleet" at the same hour, with the first table of the block times: the
-2 worlds are not of 1 tree.
+A world of 8 carriers by the local clock was flown from Monday 25
+January 2027 to 07:30 UTC of the Wednesday, with the draw of the delay
+at the gate at the sizes of the first leg of the record. 78 legs in 100
+of the Tuesday were flown in their block, and the middle leg was 7
+minutes under it. No leg of the 3 days flew less than the least block of
+its type. The table has the legs of the Tuesday that landed less than 15
+minutes late, by the place of the leg in the line of its aircraft.
 
-| Ryanair, the Tuesday to 20:24 UTC | Leg 1 | Leg 2 | Leg 3 | Leg 4 | Leg 5 | Leg 6 |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Landed on time, no allowance | 78 | 65 | 63 | 53 | 44 | 38 |
-| Landed on time, with the allowance | 78 | 68 | 62 | 59 | 51 | 46 |
-| Left on time, no allowance | 75 | 62 | 59 | 51 | 39 | 35 |
-| Left on time, with the allowance | 76 | 63 | 56 | 51 | 41 | 38 |
+| Carrier | Leg 1 | Leg 2 | Leg 3 | Leg 4 | Leg 5 | Leg 6 | Each leg |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| United | 86 | 82 | 82 | 82 | 80 | 84 | 83.4 |
+| Air Canada | 86 | 80 | 82 | 83 | | | 82.9 |
+| British Airways | 87 | 78 | 78 | 69 | 74 | | 80.0 |
+| Lufthansa | 78 | 70 | 69 | 50 | 45 | 38 | 64.4 |
+| easyJet | 83 | 80 | 71 | 68 | 64 | 60 | 72.2 |
+| WestJet | 87 | 79 | 63 | 57 | | | 70.9 |
+| Ryanair | 84 | 78 | 70 | 68 | 56 | 52 | 69.4 |
+| Emirates | 85 | 86 | | | | | 86.6 |
 
-The legs that land on time are 4 in 100 more of each leg of Ryanair,
-and 6 to 8 more on the legs 4 to 6. The legs that leave on time do not
-change, and the line of the world falls more than the line of the
-record. The draw of the delay at the gate is the larger part of that:
-see "The delay of a leg at its gate" in
-[known-defects.md](known-defects.md). On that run 194 of 12,807 legs
-flew less than the least block of their type, where 85 did with no
-allowance. A short wait for the runway made up minutes of a block that
-was at its least. The rule of the short wait is not flown.
+United and Air Canada are on the line of the record for a network
+carrier. Ryanair falls 32 points over 6 legs, where the ultra-low-cost
+carriers of the record fall 24, and easyJet falls 23 from a first leg 8
+points under the record's. Lufthansa has de-icing for 17 in 100 of its
+minutes of delay. A late aircraft is 40.2 in 100 of the minutes of delay
+of the 8 carriers, and the record has 39.3. Ryanair had 78, 65, 63, 52,
+42 and 37 with no allowance and the first draw of the gate, on a flown
+Tuesday of another tree.
+
+In the plan of that Tuesday, built with and without the draw of the
+flown block, the draw moves each place of Ryanair by 3 points or less.
+1 leg in 5 flies more than its block, and the turn of a base has 2 to 5
+minutes for it: see "The turn of a base" in
+[known-defects.md](known-defects.md).
 
 The record has the share of legs on time by the place of a leg in the
 line of its tail on a day. A leg is on time when it lands less than 15

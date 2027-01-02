@@ -781,21 +781,23 @@ shares of another region was read.
 
 | | The record, each leg | The record, the first leg of an aircraft's day | The draw |
 | --- | --- | --- | --- |
-| Flights that leave late by 1 minute or more, in 100 | 34.0 | 21.2 | 38 |
-| By 15 minutes or more | 19.7 | 10.9 | 19.3 |
-| By 45 minutes or more | 9.9 | 5.8 | 6.4 |
-| By 120 minutes or more | 3.1 | 2.2 | 1.1 |
-| The minutes of a late flight | 46.0 | 48.5 | 29.5 |
-| The minutes of each flight | 15.6 | 10.3 | 11.2 |
+| Flights that leave late by 1 minute or more, in 100 | 34.0 | 21.2 | 21 |
+| By 15 minutes or more | 19.7 | 10.9 | 11 |
+| By 45 minutes or more | 9.9 | 5.8 | 6 |
+| By 120 minutes or more | 3.1 | 2.2 | 2 |
+| The minutes of a late flight | 46.0 | 48.5 | 43.4 |
+| The minutes of each flight | 15.6 | 10.3 | 9.1 |
 
 The record has each cause, and the late aircraft with them. The draw is
-the part that no mechanism of the plan makes: the plan makes the late
-aircraft, the late crew, the slots, the runway's rate, the de-icing, the
-night rules and the defects. The first leg of an aircraft's day waits for
-no aircraft (153,673 first legs in the record), so its delay is the size
-that the draw is to have. The draw has the sizes of each leg of the record
-for the short delays, and the plan then adds the late aircraft a second
-time: `docs/known-defects.md` has the entry.
+the part that no mechanism of the plan makes, so its sizes are those of the
+first leg of an aircraft's day, which waits for no aircraft (153,673 first
+legs in the record). The plan makes the late aircraft of the later legs,
+the late crew, the slots, the runway's rate, the de-icing, the night rules
+and the defects. Until 1 January 2027 the draw had 38, 19, 6 and 1 flights
+in 100: the record's delay of each leg, with the late aircraft in it, and
+the plan added the late aircraft a second time. The draw has no delay of
+more than 4 hours, so a late flight is 43.4 minutes late where the record's
+first leg is 48.5.
 
 The causes of the record are of the delay at the arrival. Of the minutes
 that are not of a late aircraft, the flights that left 15 minutes late or

@@ -279,16 +279,30 @@ var europe = strings.Split("Ireland,United Kingdom,Spain,Portugal,France,Italy,G
 // The tables have the aircraft that flew the flights of a carrier from
 // 29 June to 27 September 2026 (data/adsb-carriers.csv): 647 of Ryanair,
 // 366 of easyJet and 226 of Wizz Air. The schedule by the local clock
-// of the carriers of Europe has 694, 329 and 238 in lines. Until 1
+// of the carriers of Europe has 711, 336 and 243 in lines. Until 1
 // January 2027 it had 1,114, 468 and 293: a line was the same on each
 // day of the week, and a rotation left at its minute of the tables with
 // 1 more aircraft when none of the base was free within 30 minutes.
 //
 // 2 carriers of the tables with a hub keep their lines: British Airways
-// has 177 and Air France 141, where they had 178 and 141. Lufthansa has
-// 224 where it had 244, and that is the room of Frankfurt and the steps
-// before a ban (nightRooms, nightStep): with 60 minutes of room there
-// it has 244 as before.
+// has 175 and Air France 142, where they had 178 and 141. Lufthansa has
+// 227 where it had 244, and that is the room of Frankfurt and the steps
+// before a ban (nightRooms, nightStep).
+//
+// The counts of this test are the output of the compiler, and no hand
+// works them: the test prints the tails and the flights of each of the
+// 6 carriers. The counts changed when the block of a leg became the
+// flown figure of its type with the allowance of a schedule, which is 4
+// to 8 minutes (ScheduledBlockFor, 1 January 2027). The flights of the
+// week are the same, and a line has fewer of them. Ryanair has its 4,425
+// flights in 711 lines where it had 694, easyJet 1,870 in 336 where it
+// had 328, Wizz Air 1,347 in 243 where it had 238, Lufthansa 983 in 227
+// where it had 224, and Air France 560 in 142 where it had 141. British
+// Airways has 683 in 175 where it had 177: the cause of that count was
+// not looked for. The lines that follow another tail were 6,817 in
+// 4,186 chains, with the same 742 empty legs. With the blocks of before,
+// Lufthansa had 244 lines again when Frankfurt had 60 minutes of room:
+// that was not measured with the blocks of now.
 func TestTheLinesOfALowCostCarrierAreTheAircraftThatWereSeen(t *testing.T) {
 	m, err := Compile(CompileOptions{DataDir: "../../data", Seed: 1, Clock: ClockLocal, Countries: europe})
 	if err != nil {
@@ -314,6 +328,13 @@ func TestTheLinesOfALowCostCarrierAreTheAircraftThatWereSeen(t *testing.T) {
 		}
 		tails[fl.Carrier][fl.Tail] = true
 	}
+	legs := map[string]int{}
+	for _, fl := range m.Flights {
+		legs[fl.Carrier]++
+	}
+	for _, code := range []string{"FR", "U2", "W6", "LH", "BA", "AF"} {
+		t.Logf("%s has %d tails in lines, with %d flights of the week", code, len(tails[code]), legs[code])
+	}
 	for code, want := range map[string]int{"FR": 647, "U2": 366, "W6": 226} {
 		got := len(tails[code])
 		if seen[code] != want {
@@ -323,7 +344,7 @@ func TestTheLinesOfALowCostCarrierAreTheAircraftThatWereSeen(t *testing.T) {
 			t.Errorf("%s has %d aircraft in lines and the tables have %d: more than 15 in 100 apart", code, got, want)
 		}
 	}
-	for code, want := range map[string]int{"LH": 224, "BA": 177, "AF": 141} {
+	for code, want := range map[string]int{"LH": 227, "BA": 175, "AF": 142} {
 		if got := len(tails[code]); got != want {
 			t.Errorf("%s has %d aircraft in lines, want %d", code, got, want)
 		}
@@ -336,15 +357,15 @@ func TestTheLinesOfALowCostCarrierAreTheAircraftThatWereSeen(t *testing.T) {
 	chains, broken := m.Airframes()
 	aircraft := m.Aircraft()
 	t.Logf("%d chains, %d lines that follow another tail, %d empty legs; aircraft %v", len(chains), len(m.Follows), len(m.Positions), map[string]int{"FR": aircraft["FR"], "U2": aircraft["U2"], "W6": aircraft["W6"], "LH": aircraft["LH"], "BA": aircraft["BA"], "AF": aircraft["AF"]})
-	if len(broken) != 0 || len(m.Follows) != 6817 || len(m.Positions) != 742 || len(chains) != 4186 {
-		t.Errorf("%d lines are in no chain that closes; %d lines follow another tail, with %d empty legs in %d chains, want none, 6,817, 742 and 4,186", len(broken), len(m.Follows), len(m.Positions), len(chains))
+	if len(broken) != 0 || len(m.Follows) != 7111 || len(m.Positions) != 742 || len(chains) != 4237 {
+		t.Errorf("%d lines are in no chain that closes; %d lines follow another tail, with %d empty legs in %d chains, want none, 7,111, 742 and 4,237", len(broken), len(m.Follows), len(m.Positions), len(chains))
 	}
 	// The aircraft of a carrier are the weeks of its chains. Ryanair has
-	// 694 for its 694 tails, easyJet 328 for 329 and Wizz Air 237 for
-	// 238. A carrier with a hub has more aircraft than tails in this
+	// 711 for its 711 tails, easyJet 335 for 336 and Wizz Air 242 for
+	// 243. A carrier with a hub has more aircraft than tails in this
 	// schedule of Europe alone, which has no flight of it to another
-	// continent: Lufthansa 236 for 224.
-	for code, want := range map[string]int{"FR": 694, "U2": 328, "W6": 237, "LH": 236, "BA": 194, "AF": 150} {
+	// continent: Lufthansa 240 for 227.
+	for code, want := range map[string]int{"FR": 711, "U2": 335, "W6": 242, "LH": 240, "BA": 192, "AF": 151} {
 		if aircraft[code] != want {
 			t.Errorf("%s has %d aircraft, want %d", code, aircraft[code], want)
 		}

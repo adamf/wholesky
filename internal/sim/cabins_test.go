@@ -10,12 +10,14 @@ import (
 	"time"
 
 	"github.com/adamf/jetway/pkg/dcs"
+	"github.com/adamf/jetway/pkg/pnr"
 
 	"github.com/adamf/wholesky/internal/airline"
 	"github.com/adamf/wholesky/internal/cabins"
 	"github.com/adamf/wholesky/internal/extras"
 	"github.com/adamf/wholesky/internal/market"
 	"github.com/adamf/wholesky/internal/revenue"
+	"github.com/adamf/wholesky/internal/rm"
 	"github.com/adamf/wholesky/internal/tariff"
 	"github.com/adamf/wholesky/internal/world"
 )
@@ -136,12 +138,70 @@ func TestASeatInFrontSoldBeforeTheDayOnAFlownDay(t *testing.T) {
 	// cancelled, and when they are not, the cabin ends over the limit at
 	// departure. Until 26 December 2026 the invariant counted such a
 	// cabin as oversold: 8 of 412 cabins on the tree of 24 December.
+	//
+	// The test makes 1 such cabin with its own bookings. Until 1 January
+	// 2027 it took the cabins that the windows of the day left over their
+	// limit: the day had 1 of 412, and with the blocks of that day, which
+	// move each flight of the schedule, it has none. The cabin is the
+	// main cabin of a flight of the day that has no record with a seat in
+	// front, that holds no more bookings than it has seats, and that is
+	// the fullest of those. It has S seats. A time frame of its window is
+	// authorised S + 2 bookings, and the test books it to S + 2. The limit
+	// at departure is then S + 1: the cabin holds 1 booking more than its
+	// limit and no more than the frame was authorised. The invariant
+	// counts 1 more cabin as overbooked and 1 more as not cancelled, and
+	// none as oversold.
+	before := s.Invariants()
+	inFront := map[string]bool{}
+	for _, m := range found {
+		inFront[m.flight+"/"+m.board] = true
+	}
+	var row struct {
+		flight, board string
+		seats, sold   int
+	}
+	for _, p := range tn.Inventory.Snapshot() {
+		number := strings.TrimPrefix(p.Flight, code)
+		if !strings.EqualFold(p.Date, wire) || p.Compartment != "Y" || p.Sold > p.Seats || inFront[p.Flight+"/"+p.Board] || tn.Downgauged(number, p.Board) || s.rm.Peek(rm.Key(code, number, p.Board, "Y")) == nil {
+			continue
+		}
+		if over, best := p.Sold-p.Seats, row.sold-row.seats; row.flight == "" || over > best || (over == best && p.Flight+p.Board < row.flight+row.board) {
+			row.flight, row.board, row.seats, row.sold = p.Flight, p.Board, p.Seats, p.Sold
+		}
+	}
+	own, ok := seatWorld{s}.findFlight(code, row.flight, row.board)
+	if !ok {
+		t.Fatalf("no main cabin of the day for the test's own bookings: %+v", row)
+	}
+	cab, most := s.rm.Peek(rm.Key(code, own.Number, own.From, "Y")), row.seats+2
+	cab.SetLimit(row.seats, most)
+	for i := 0; i < most-row.sold; i++ {
+		rec := &pnr.PNR{RecordLocator: fmt.Sprintf("OV%04d", i), Status: pnr.StatusTicketed,
+			Passengers: []pnr.Passenger{{Ref: 1, Surname: fmt.Sprintf("OVER%c%c", 'A'+i/26, 'A'+i%26), Given: "PAX", Title: "MR", Type: pnr.PaxAdult}},
+			Segments: []pnr.Segment{{Ref: 1, Type: pnr.SegmentAir, Carrier: own.Carrier, FlightNum: own.Number, Class: "Y", Depart: day, WireDate: wire,
+				DepartTime: hhmmDigits(own.DepMin), Board: own.From, Off: own.To, Status: "HK", Seats: 1}},
+		}
+		if err := tn.Store.CreatePNR(ctx, rec, nil); err != nil {
+			t.Fatal(err)
+		}
+		tn.Inventory.Seed(rec.Segments[0])
+	}
+	cab.SetLimit(row.seats, most-1)
+	cab.SetMost(most)
+	t.Logf("the test's own bookings: %d in the main cabin of %s from %s, which has %d seats and held %d bookings", most-row.sold, row.flight, row.board, row.seats, row.sold)
+	for _, p := range tn.Inventory.Snapshot() {
+		if p.Flight == row.flight && p.Board == row.board && strings.EqualFold(p.Date, wire) && p.Compartment == "Y" {
+			if got := tn.MostAuthorized(own.Number, own.From, "Y", p.Seats); p.Sold != most || p.Authorized != most-1 || got != most {
+				t.Fatalf("the cabin of the test's bookings, with %d seats: %d bookings, a limit of %d at departure and a most of %d; want %d, %d and %d", p.Seats, p.Sold, p.Authorized, got, most, most-1, most)
+			}
+		}
+	}
 	v := s.Invariants()
 	if !v.OK() || v.Cabins == 0 {
 		t.Errorf("the inventories: %d cabins, oversold %+v", v.Cabins, v.Oversold)
 	}
-	if v.NotCancelled == 0 || v.NotCancelled > v.Overbooked || v.NotCancelled*10 > v.Cabins {
-		t.Errorf("%d of %d cabins hold more than their limit at departure, and %d are overbooked: want some, and under 1 in 10", v.NotCancelled, v.Cabins, v.Overbooked)
+	if v.NotCancelled != before.NotCancelled+1 || v.Overbooked != before.Overbooked+1 || v.NotCancelled > v.Overbooked || v.NotCancelled*10 > v.Cabins {
+		t.Errorf("%d of %d cabins hold more than their limit at departure, and %d are overbooked; before the test's own bookings %d and %d: want 1 more of each, and under 1 in 10", v.NotCancelled, v.Cabins, v.Overbooked, before.NotCancelled, before.Overbooked)
 	}
 
 	// A trial of 2 plans for the cabins in front, with no seat: a

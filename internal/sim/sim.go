@@ -466,6 +466,11 @@ func severalMachines(m *world.Manifest, role string) error {
 
 // Sim is a running world.
 type Sim struct {
+	// draw is the draw of a flight's delay for the plans of this world,
+	// and delayFor when it is nil (drawOf). A test that needs a flight
+	// late on a day names the delay here, and does not wait for the luck
+	// of the world's draw.
+	draw dayplan.Own
 	// tenantDB is the shared Postgres behind every tenant's records, when
 	// the deployment has one; dayStarted is the wall moment the current
 	// simulated day began, which is what the end-of-day purge cuts at.
@@ -978,7 +983,7 @@ func bootBase(ctx context.Context, m *world.Manifest, opts Options, withSwitch b
 	if s.localClock() {
 		s.bootPlans(m, opts.day(m), planOpts)
 	} else {
-		s.setUTCPlan(dayplan.BuildWith(m, opts.day(m), delayFor, planOpts))
+		s.setUTCPlan(dayplan.BuildWith(m, opts.day(m), s.drawOf(), planOpts))
 	}
 	s.noc = newNOCDesk(opts)
 	s.Airline = airline.New(opts.DecisionWindow)
@@ -3235,7 +3240,7 @@ func (s *Sim) flightDelays(f world.Flight, day time.Time) (dep, arr int) {
 	if d, a, ok := f.RecordedDelay(); ok {
 		return d, a
 	}
-	return delayFor(f, day)
+	return s.drawOf()(f, day)
 }
 
 // SetNodeURL remembers where an external carrier's node answers HTTP; ""
@@ -5365,12 +5370,33 @@ func drawCause(f world.Flight, day time.Time) string {
 	return dayplan.DrawnSecurity
 }
 
+// drawOf is the draw of a flight's delay that each plan of this world is
+// built with.
+func (s *Sim) drawOf() dayplan.Own {
+	if s.draw != nil {
+		return s.draw
+	}
+	return delayFor
+}
+
 // delayFor is one day's operational noise for one flight: how late it goes
 // out and how much of that it makes back in the air. Deterministic in the
 // flight and the calendar day, so a replayed day delays the same flights the
 // same way and two observers of one world agree. The mix is the familiar
 // shape of a network's day: most flights on time, a fat middle of minor
 // delays, and a thin tail of the ones the arrivals board apologises for.
+//
+// The sizes are those of the first leg of an aircraft's day in the
+// on-time record of the United States for November 2025 (data/bts,
+// 153,673 first legs): a first leg waits for no aircraft, so its delay at
+// the gate is the delay that no late aircraft made. The record has 21.2
+// first legs in 100 late by 1 minute or more, 10.9 by 15 or more, 5.8 by
+// 45 or more and 2.2 by 120 or more. The draw has 21, 11, 6 and 2. The
+// plan makes the late aircraft of the later legs itself. Until 1 January
+// 2027 the draw had 38, 19, 6 and 1, which are near the record's whole
+// delay at the gate (34.0, 19.7, 9.9 and 3.1), and the plan then added
+// the late aircraft a second time. The tail is 4 hours at the most, so a
+// late flight of the draw is 43.4 minutes late where the record has 48.5.
 func delayFor(f world.Flight, day time.Time) (depMin, arrMin int) {
 	h := 0
 	for _, r := range f.Carrier + f.Number + day.Format("20060102") {
@@ -5382,16 +5408,16 @@ func delayFor(f world.Flight, day time.Time) (depMin, arrMin int) {
 	r := h % 100
 	spread := h / 100
 	switch {
-	case r < 62:
+	case r < 79:
 		depMin = 0
-	case r < 82:
-		depMin = 1 + spread%15
+	case r < 89:
+		depMin = 1 + spread%14
 	case r < 94:
-		depMin = 16 + spread%30
-	case r < 99:
-		depMin = 46 + spread%75
+		depMin = 15 + spread%30
+	case r < 98:
+		depMin = 45 + spread%75
 	default:
-		depMin = 121 + spread%120
+		depMin = 120 + spread%121
 	}
 	// A late departure recovers a little en route; an on-time one lands on
 	// time, because inventing early arrivals would move a flight before its

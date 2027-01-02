@@ -350,7 +350,13 @@ func TestAWaitIsInThePlanAndTheGroundFollows(t *testing.T) {
 // A departure waits for its connecting passengers, from the desk's
 // decision to the door, on a world of real sockets. The departure is a
 // carrier's last flight of the day over its pair, with 90 passengers in
-// the carrier's book and no delay of its own. Each of the carrier's
+// the carrier's book and no delay of its own, and each earlier leg of its
+// aircraft flies to its times: the test sets the plan of each of them, so
+// the departure waits for no aircraft. Until 1 January 2027 the test set
+// the plan of the legs that a passenger can connect off, and no other.
+// On 8 June the leg before those has a slot of 32 minutes and flies 5
+// minutes over its block: the aircraft was then at the gate 3 minutes
+// after the departure's time. Each of the carrier's
 // arrivals that a passenger can connect off, on another aircraft, is made
 // 22 minutes later than the station's connecting time allows. On the
 // curve of internal/airport 917 in 1,000 of the passengers off such a
@@ -412,6 +418,14 @@ func TestADepartureWaitsForItsConnections(t *testing.T) {
 	s.fate.Update(f, func(pf *dayplan.Flight) { *pf = dayplan.Flight{Duty: pf.Duty} })
 	for _, h := range own {
 		s.fate.Update(h, func(pf *dayplan.Flight) { *pf = dayplan.Flight{Duty: pf.Duty} })
+	}
+	// Each earlier leg of the departure's aircraft, and not only those
+	// that a passenger can connect off: a leg before them that is late, or
+	// that flies over its block, makes the departure wait for its aircraft.
+	for _, h := range s.Flights[f.Carrier] {
+		if h.Tail == f.Tail && h.DepMin < f.DepMin {
+			s.fate.Update(h, func(pf *dayplan.Flight) { *pf = dayplan.Flight{Duty: pf.Duty} })
+		}
 	}
 	for _, h := range others {
 		late := T - h.ArrMin%1440 - s.connectTime(h, f) + 22

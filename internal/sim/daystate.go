@@ -702,7 +702,7 @@ func (s *Sim) applyDay(stamp dayStamp, st *dayState, rec *workforce.State, pos, 
 				wf.NextDay()
 			}
 		}
-		s.utcPlan().RebuildFrom(m, delayFor, starts, checks)
+		s.utcPlan().RebuildFrom(m, s.drawOf(), starts, checks)
 		s.newDayAfterRestart()
 		if otherDate {
 			return fmt.Sprintf("%v: the day is built from the schedule, with the crews' records and each aircraft where the saved day has it", fits)
@@ -961,7 +961,7 @@ func (s *Sim) applyDayBefore(stamp dayStamp, st *dayState, rec *workforce.State)
 		}
 	}
 	s.setUTCDay(stamp.EconDay + 1)
-	s.setUTCPlan(was.Next(m, delayFor, s.planDate(), s.staffOf(s.utcDay())))
+	s.setUTCPlan(was.Next(m, s.drawOf(), s.planDate(), s.staffOf(s.utcDay())))
 	s.daysFromClock(was)
 	if wf != nil {
 		wf.TurnDay()

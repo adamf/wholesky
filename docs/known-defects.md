@@ -3150,13 +3150,41 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   (`world.ScheduledBlockFor`,
   `internal/refdata/data/block-allowance.csv`). The simulator draws the
   minutes that a leg flies around the flown figure
-  (`world.FlownBlock`), and a leg can land before its time. On the same
-  Tuesday to 20:24 UTC, 46 legs in 100 landed on time on the sixth leg
-  of a line of Ryanair, where 38 did at that hour. The share that left
-  on time did not change. The default
+  (`world.FlownBlock`), and a leg can land before its time. With the
+  draw of the gate at the sizes of the first leg of the record, Ryanair
+  has 84 legs in 100 on time on the first leg of a line of a flown
+  Tuesday and 48 on the seventh. The default
   world has 32,580 aircraft in lines, where it had 32,115
   ([noc.md](noc.md), "The allowance of a schedule" and "The flown block
   of a leg").
+- **The draw of a delay had the late aircraft in it, and the plan added
+  the late aircraft again.** `delayFor` had 38 flights in 100 late by 1
+  minute or more and 19 by 15 or more. Those are near the delay at the
+  gate of each leg in the on-time record of the United States for
+  November 2025, 34.0 and 19.7, which has the late aircraft in it. The
+  first leg of an aircraft's day waits for no aircraft: the record has
+  21.2 first legs in 100 late by 1 minute or more, 10.9 by 15 or more, 5.8
+  by 45 or more and 2.2 by 120 or more, and the draw now has 21, 11, 6 and
+  2. On 30 January 2027 the flights of the 8 carriers of the measure came
+  in less than 15 minutes late 83.8 times in 100, where they did 77.4
+  times and the record has 79.6; they left 15 minutes late or more 16.7
+  times in 100, where they did 25.0 times and the record has 19.7. The
+  draw had 1 flight in 100 late by 2 hours or more and now has 2, as the
+  record's first legs have, and the law owes most for those: the line
+  passenger rights of that day is 3,116.2 thousand dollars, where the
+  draw of before gave 1,976.9 with the same causes. It is 4.48 United
+  States dollars for each passenger carried: Air Canada 5.69, WestJet
+  8.06. The scorecard pays each passenger whom the law owes, and no page
+  that was read has the share of passengers who claim.
+- **The estimate of the arrival in a departure message was the
+  scheduled arrival and the delay of the departure.** The leg lands at
+  its scheduled arrival and its arrival delay, which has the flown block
+  of the leg in it since 1 January 2027: the estimate was later than the
+  landing for 3 legs in 4, by 7 minutes at the middle. Fixed on 1
+  January 2027: the estimate is the arrival that the day has for the
+  flight when it leaves (`estimate`, `internal/host/host.go`). A leg
+  that leaves on time and flies 7 minutes less than its block has an
+  estimate 7 minutes before its scheduled arrival.
 
 ## Open: the day and its clock
 
@@ -3532,14 +3560,34 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   needs the arrival delay of the leg for a better estimate
   (`internal/host/host.go`). It is not changed.
 - **A leg that lands before its time meets 3 rules that were made for a
-  leg on time.** A landing before the end of a rule of the night is
-  closed: the plan holds the leg at its gate of departure
-  (`internal/dayplan/surface.go`). A leg with a slot for its arrival
-  lands before the slot by the minutes that it flies under its block
-  (`unqueued`, `internal/dayplan/record.go`), and the rate of the
-  program does not count that. The count of the gates of an airport is
-  from the schedule, and a leg that is early waits for its gate with
-  the cause of the plan. None of the 3 is measured apart.
+  leg on time.** The figures are of the plan of 1 Tuesday of 8 carriers,
+  12,679 legs, built with and without the draw of the flown block. A
+  landing before the end of a rule of the night is closed, and the plan
+  holds the leg at its gate of departure: 20 legs, for 151 minutes in
+  all, where it held none (`internal/dayplan/surface.go`). A leg with a
+  slot lands before the slot by the minutes that it flies under its
+  block: 51 of the 77 legs with a slot, by 10 minutes in the mean, where
+  25 did by 5 (`unqueued`, `internal/dayplan/record.go`). The minutes of
+  the slots are the same, 1,223: the plan gives a slot by the schedule.
+  The count of the gates of an airport is from the schedule, and a leg
+  that is early waits for its gate: 19 legs for 144 minutes, where 6
+  waited for 25. None of the 3 is changed.
+- **The turn of a base has no minutes for a leg that flies over its
+  block.** 1 leg in 5 flies more than its block, by 18 minutes at the
+  most. The turn of a schedule is 2 to 5 minutes over the least turn,
+  and the next leg of the aircraft then leaves late. In the plan of the
+  same Tuesday 1,658 legs wait for their aircraft with the draw of the
+  flown block, where 1,411 did, and the minutes of those waits are the
+  same. With a least turn 10 minutes shorter 1,036 legs wait, and 69
+  legs in 100 of Ryanair land on time on the sixth leg of a line, where
+  60 do. The record has 7 to 14 minutes between the scheduled turn of a
+  low-cost carrier and its least flown turn: see "The turn of a schedule
+  is under the least turn of the record".
+- **The flown block of a leg has no ends.** The draw has 2 legs in 100
+  that land 15 minutes late or more after a departure on time, and the
+  record has 5.4. The ends of the record are the waits that the plan
+  makes: the slot, the hold, the queue for the runway and the de-icing.
+  No measure says that those waits are as many minutes as the ends.
 - **3 lines for a leg that lands before its time have no test.** An
   aircraft on the ground for a defect keeps the draw of a leg with no
   line (`internal/sim/noc.go`). The text of a late connection says 0
@@ -4238,6 +4286,21 @@ the fixed list, because the world still flies the schedule of before.
   world by the local clock has 28,157 aircraft in lines where it had
   27,521, and Ryanair has 711 where it had 693. The tables have 647
   aircraft of Ryanair.
+- **2 tests of the schedule by the local clock were changed for the
+  longer blocks, and their owner has not read the change.**
+  `TestACoveredCarrierFliesTheFlightsOfTheTables` has 2 other inputs:
+  the second flight from AAA leaves the runway at 15:55 and the first
+  from CCC at 08:05, where they were 16:00 and 08:00. Check that the
+  test still has a flight back exactly 30 minutes after a minute of the
+  tables (`flownWait`), for the A320 and for the 737-800. With the old
+  inputs and a block of 61 minutes the second flight back leaves on the
+  next day, and the 4 flights have 3 aircraft: check that this is the
+  rule that the compiler wants for the tables of the flown flights. In
+  `TestALongRotationOfAHubComesBackInADay` the words for the clock 8
+  hours behind say "free after 12:45: it is late" and no minute. Work
+  the minute of the landing in the wave of 11:45 again for a block of
+  455 minutes, and the minutes 23:25, 07:00 and 08:30 of the other
+  clock.
 
 ## Open: cancellations and recovery
 
@@ -5384,28 +5447,13 @@ the fixed list, because the world still flies the schedule of before.
   100 minutes of delay in Europe as reactionary in 2024, and no split of
   the rest. A flight of a recorded day has the record's own minutes by
   cause, and the law reads its delay as the carrier's.
-- **The draw of a delay has the late aircraft in it, and the plan adds
-  the late aircraft again.** `delayFor` has 38 flights in 100 late by 1
-  minute or more, 19.3 by 15 or more, 6.4 by 45 or more and 1.1 by 120 or
-  more. The first 2 are near the delay at the gate of each leg in the
-  on-time record of the United States for November 2025, 34.0 and 19.7,
-  which has the late aircraft in it. The first leg of an aircraft's day
-  waits for no aircraft, and the record has 21.2 first legs in 100 late by
-  1 minute or more, 10.9 by 15 or more, 5.8 by 45 or more and 2.2 by 120
-  or more. The cure is 1 table: 21, 11, 6 and 2 in 100. It was measured
-  on 30 January 2027 with the 8 carriers: the flights come in less than
-  15 minutes late 83.8 times in 100 where they do 77.4 times and the
-  record has 79.6. The line passenger rights goes from 1,976.9 to 3,116.2
-  thousand dollars, because 2 flights in 100 are then drawn 2 hours late
-  or more where 1 is now. 1 test of the simulator holds the draw of now:
-  `TestTheDeskSwapsAnAircraftThatIsDueItsCheck` needs UA1 drawn late on 7
-  days, and with the new table it is on time. The cure waits for that
-  test to name its own delay.
-- **A flight keeps its drawn delay from a day to the next.** `delayFor`
-  moves a flight by 1 place in 100 from a day to the next: a flight that
-  is 2 hours late today was more than 45 minutes late on each of the 5
-  days before. The cause of the draw does not have this fault
-  (`drawCause`).
+- **A flight keeps its drawn delay from a day to the next, and the draw
+  has no delay of more than 4 hours.** `delayFor` moves a flight by 1
+  place in 100 from a day to the next: a flight that is 2 hours late
+  today was more than 45 minutes late on each of the 4 days before. The
+  cause of the draw does not have this fault (`drawCause`). The draw's
+  tail ends at 4 hours, and a late flight is 43.4 minutes late where the
+  first leg of the record is 48.5.
 - **The draw and the plan both make minutes of the air system and of
   weather, and the draw has the minutes that a flight loses after the
   gate.** The plan makes slots, the wait for the runway and the

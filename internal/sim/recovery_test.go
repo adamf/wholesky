@@ -300,18 +300,71 @@ func TestAnAnswerAfterTheAnnouncementBringsNoFlightBack(t *testing.T) {
 // leg still on the ground to have left at its scheduled time.
 //
 // 1 thing of a leg follows the day: the reason of a leg that has no
-// aircraft says where its aircraft is. U2526 leaves BOD at 1326 and has no
-// aircraft: WU2101 is at NCE, where the cancelled U2525 left it. At 1800
-// WU2101 has left NCE at 1624 on U2619, and the reason says so. At 2300 it
-// has left SXF at 1918 on U2649. Until 31 December 2026 the reason of such
-// a leg named an airport that the aircraft had left. The test takes such
-// a change of a reason, of a leg that had no aircraft and has none, and no
-// other change. U2525 has no first officer, and that reason stands.
+// aircraft says where its aircraft is. The test makes such a leg itself.
+// It takes the first aircraft of the world with a line of this form: a
+// leg that comes in to an airport B, a leg from B to an airport A, a leg
+// from A, and a later leg from B that leaves between 1205 and 1700. It
+// cancels the leg from B to A before the day. The aircraft stays at B,
+// the leg from A has no aircraft, and the later leg leaves B with the
+// aircraft. At 1800 the reason of the leg from A names the last leg on
+// which the aircraft has left, and at 2300 a later one. The test takes
+// such a change of a reason, of a leg that had no aircraft and has none,
+// and no other change. Until 31 December 2026 the reason of such a leg
+// named an airport that the aircraft had left.
+//
+// With the blocks of 1 January 2027 the aircraft is WU2014 of easyJet.
+// U244 from MAN is in at BFS at 0905. The test cancels U229 from BFS to
+// LPL, which leaves at 1124. U230 from LPL at 1257 has no aircraft:
+// "WU2014 is at BFS". WU2014 leaves BFS at 1447 on U23 and BRS at 1652 on
+// U24, and its next leg leaves BFS at 1903. At 1800 the reason of U230
+// is "no aircraft: WU2014 left BRS at 1652 on U24". Until that day the
+// test named a leg that the draw of 26 November left with no aircraft
+// (U2526 from BOD). The schedule of the world has other minutes now, and
+// on none of the 90 days from 26 November does the draw leave such a leg.
 func TestADayWorkedAgainIsTheSameDay(t *testing.T) {
 	m := smallWorld(t)
 	day := time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC)
-	wf := workforce.New(m, day, nil)
-	p := dayplan.BuildWith(m, day, delayFor, dayplan.Options{Staff: wf})
+	lines, order := map[string][]world.Flight{}, []string{}
+	for _, f := range m.Flights {
+		if f.Tail == "" {
+			continue
+		}
+		k := f.Carrier + "/" + f.Tail
+		if lines[k] == nil {
+			order = append(order, k)
+		}
+		lines[k] = append(lines[k], f)
+	}
+	var p *dayplan.Plan
+	var legs []world.Flight
+	var bare world.Flight
+	for _, k := range order {
+		l := lines[k]
+		sort.SliceStable(l, func(a, b int) bool { return l[a].DepMin < l[b].DepMin })
+		for i := 1; i+1 < len(l) && p == nil; i++ {
+			in, cancelled, none := l[i-1], l[i], l[i+1]
+			if in.To != cancelled.From || none.From != cancelled.To || none.From == cancelled.From {
+				continue
+			}
+			for _, later := range l[i+2:] {
+				if later.From != cancelled.From {
+					continue
+				}
+				if later.DepMin > 12*60+5 && later.DepMin < 17*60 {
+					wf := workforce.New(m, day, nil)
+					q := dayplan.BuildWith(m, day, delayFor, dayplan.Options{Staff: wf, Cancel: map[string]string{dayplan.Key(cancelled): "cancelled by the test"}})
+					if !q.Of(in).Cancelled && q.Of(none).NoAircraft() && q.Of(none).Reason == "no aircraft: "+none.Tail+" is at "+cancelled.From && !q.Of(later).Cancelled {
+						p, legs, bare = q, l, none
+						t.Logf("the test cancels %s, which leaves at %s: %s at %s has %q, and %s leaves %s at %s", flightName(cancelled), hhmm(cancelled.DepMin), flightName(none), hhmm(none.DepMin), q.Of(none).Reason, flightName(later), later.From, hhmm(later.DepMin+q.Of(later).DepDelay))
+					}
+				}
+				break
+			}
+		}
+	}
+	if p == nil {
+		t.Fatal("no aircraft of the world has a line for the test's cancellation")
+	}
 	_, _, built := p.Picture()
 	if built.LateAircraft == 0 || built.Duties == 0 {
 		t.Fatalf("the day has no late aircraft or no duties to work again: %+v", built)
@@ -343,8 +396,16 @@ func TestADayWorkedAgainIsTheSameDay(t *testing.T) {
 			t.Errorf("after the day was worked again at %d its summary is %+v, and it was %+v", now, sum, built)
 		}
 	}
-	if got := followed[18*60]; len(got) != 1 || got[0] != "U2526 BOD-NCE: no aircraft: WU2101 left NCE at 1624 on U2619" {
-		t.Errorf("the reasons that followed an aircraft at 1800: %q, want that of U2526", got)
+	// The last leg on which the aircraft has left at 1800.
+	var gone world.Flight
+	for _, l := range legs {
+		if a := p.Of(l); !a.Cancelled && l.DepMin+a.DepDelay < 18*60 {
+			gone = l
+		}
+	}
+	want := flightName(bare) + ": no aircraft: " + bare.Tail + " left " + gone.From + " at " + hhmm(gone.DepMin+p.Of(gone).DepDelay) + " on " + gone.Carrier + strings.TrimLeft(gone.Number, "0")
+	if got := followed[18*60]; len(got) != 1 || got[0] != want || gone.DepMin <= bare.DepMin {
+		t.Errorf("the reasons that followed an aircraft at 1800: %q, want %q", got, want)
 	}
 	if len(followed[-1])+len(followed[6*60])+len(followed[12*60]) != 0 {
 		t.Errorf("a reason followed an aircraft before 1800: %v", followed)

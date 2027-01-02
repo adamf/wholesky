@@ -61,7 +61,7 @@ func (s *Sim) bootPlans(m *world.Manifest, day time.Time, opts dayplan.Options) 
 	was := s.planBefore(m, day, opts)
 	first := opts
 	first.DayN, first.Staff = 0, s.staffOf(s.utcDay())
-	s.setUTCPlan(dayplan.BuildWith(m, day, delayFor, first))
+	s.setUTCPlan(dayplan.BuildWith(m, day, s.drawOf(), first))
 	s.daysFromClock(was)
 	// A carrier that is in the day before at the start begins its first
 	// day in the same way: the day before is of the schedule too, and the
@@ -82,7 +82,7 @@ func (s *Sim) planBefore(m *world.Manifest, day time.Time, opts dayplan.Options)
 	if !opts.Calendar.IsZero() {
 		before.Calendar = opts.Calendar.AddDate(0, 0, -1)
 	}
-	return dayplan.BuildWith(m, day, delayFor, before)
+	return dayplan.BuildWith(m, day, s.drawOf(), before)
 }
 
 // daysNow is the carriers by the operating day that each is in: those of
@@ -220,7 +220,7 @@ func (s *Sim) turnWorld(ctx context.Context) {
 		if s.calendar && s.econ != nil {
 			_, day = s.Day()
 		}
-		next := old.Next(s.Manifest, delayFor, day, s.staffOf(s.utcDay()))
+		next := old.Next(s.Manifest, s.drawOf(), day, s.staffOf(s.utcDay()))
 		s.setBack(back, old)
 		s.setUTCPlan(next)
 	}
