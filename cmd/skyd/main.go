@@ -86,6 +86,7 @@ func run() error {
 		gdsCount   = flag.Int("gds", 0, "how many distribution systems to run; 0 runs all five")
 		statsSnap  = flag.String("stats-snapshot", "", "persist the stats rings here across restarts; empty disables")
 		pprofAddr  = flag.String("pprof", "", "serve net/http/pprof here (e.g. 127.0.0.1:6060); empty disables")
+		stallDir   = flag.String("stall-dir", "", "a directory where the world writes what each goroutine does when the day's loop has not turned for 30 seconds; empty writes none")
 		verbose    = flag.Bool("v", false, "debug logging")
 
 		role      = flag.String("role", "all", "all | core | gds | region: which slice of the world this machine runs")
@@ -190,6 +191,7 @@ func run() error {
 	}
 	opts := sim.Options{
 		StartMinute: startMinute,
+		StallDir:    *stallDir,
 		Carriers:    *carriers, Console: *console, Warp: *warp, Log: log, Switches: *switches, DecisionWindow: *decision, NoCrew: *noCrew, Calendar: *calendar, NOCAutopilot: *nocAuto, NOCTrials: *nocTrials, LiveWeather: *liveWx, EconomyStart: parseDay(*econStart), Day: parseMonthDay(*dayFlag), External: splitList(*external), PublicSwitch: *pubSwitch, LinkPort: *linkPort, WorldName: *worldName, WorldCode: *worldCode, WorldCity: *worldCity, PublicURL: *publicURL, PeerWorlds: splitList(*peerWorld), WantPeerMovements: *wantMoves, AllowPrivatePeers: *privPeers, StateFile: *stateFile, KeepDays: *keepDays, LinkSecret: *linkSecret,
 		MaxMessages: *maxMsgs, MaxRecords: *maxRecs, AVSInterval: *avsEvery,
 		TenantMaxMessages: *tMaxMsgs, TenantMaxRecords: *tMaxRecs,

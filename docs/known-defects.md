@@ -2967,23 +2967,6 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   of the cabin's machine were not in `rm_flight`: each cabin now has its
   state, the most that it was authorised to hold, and the seats in the
   books, and the page of revenue management shows them.
-- **A passenger who missed a connection off a late flight was owed 2
-  times.** The scorecard charged the line passenger rights for each
-  passenger of a flight that landed 2 hours late or more, and then for
-  each passenger who missed a connection off that flight. The law counts 1
-  delay for a passenger, at the final destination of the booking: the
-  Court of Justice in Folkerts (C-11/11) for Regulation 261, the Canadian
-  Transportation Agency's page for Canada, and 14 CFR 260.2 for the United
-  States. The sum of a late flight now leaves out the passengers who
-  missed a connection off it, and so does the sum of a flight that lands
-  at another airport (`owedHere` in `internal/sim/airline.go`;
-  `docs/laws.md`, C4). On 30 January 2027, the day of the measure, the 8
-  carriers had 638 passengers in the 2 sums. The line was 3.083 million
-  dollars with them and is 3.060 million without: 23.5 thousand dollars,
-  of which 14.0 were Air Canada's, 5.9 British Airways', 1.5 WestJet's,
-  1.2 United's and 0.8 Lufthansa's. Still open: a passenger who misses a
-  connection off a cancelled flight, and a passenger who makes the next
-  flight. The list of the money has the 2 entries.
 - **A passenger who had the minimum connecting time and missed the
   flight was owed compensation.** The scorecard took the cause of the
   flight before, and a flight with no delay has the carrier's cause. The
@@ -3100,7 +3083,7 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   of the 184,152 lines of the week by the local clock ended at another
   airport than the next line of their tail began: 1,658 of Lufthansa's
   2,290. A flown world of 8 carriers had no breach of L1, because the
-  law was of 1 day. Fixed in the compiler on 2 January 2027
+  law was of 1 day. Fixed in the compiler on 1 January 2027
   (`internal/world/follow.go`): an aircraft flies a chain of lines. A
   line whose tail's next line begins where it ends keeps its aircraft.
   The others are joined at each airport first in, first out, after the
@@ -3109,6 +3092,19 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   empty legs of the week. The compiler's laws hold each chain: no line
   of the week breaks L1, L2 or L3, by day or by night. No flight has
   another minute. The schedule has 27,322 aircraft for its 27,116 tails.
+- **The world said that its day's loop stood, and not what it waited
+  for.** Fixed on 1 January 2027. A flown world of 8 carriers stood for
+  31 and 33 seconds "between 2 turns" in its second day, and 1 carrier
+  lost its link to the switch in the same minute. The warning had the
+  count of the goroutines, 347 and 1,480, and no more: the profile of
+  `skyd -pprof` must be asked for at that minute, and nobody was there.
+  With `skyd -stall-dir DIR` the world writes what each goroutine does
+  to a new file of the directory when the loop has not turned for 30
+  seconds, 1 file for each time that the loop stands, and the warning
+  names the file (`watchOnce`, `writeStall` in
+  `internal/sim/behind.go`). Only the user of the process can read the
+  file. The cause of that stall is not found yet: see "A carrier's side
+  of its link did not read for 30 seconds" in the open list of the day.
 
 ## Open: the day and its clock
 
@@ -3444,6 +3440,26 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   a goroutine that still runs. To wait for each, each of the 88 `go`
   statements of `internal/sim` and `internal/host` must start its
   goroutine through 1 function of the world.
+- **A carrier's side of its link did not read for 30 seconds.** Found
+  on 1 January 2027 in a flown world of 8 carriers by the local clock,
+  at minute 1010 of its second day. The day's loop had not turned for
+  31 seconds and then for 33, "between 2 turns", and the goroutines
+  went from 347 to 1,480. The world told 11 late flights of United
+  their new times. 52 seconds later the switch closed United's link:
+  1 write to United did not end in 30 seconds. United's side found the
+  close 83 seconds later, at its own next write, so its reader was not
+  in a read. The 15 other links stayed up. The cause is not found. By
+  reading, no 2 locks are taken in 2 orders on that path. 1 wait is
+  there with no lock: the handler of a carrier's link sends its answers
+  through the outbox of the same link, and a send waits up to 5 seconds
+  for room, so a full outbox costs the reader up to 5 seconds for each
+  message that needs an answer. The telling of a new time also holds 1
+  lock of the tenant for all the messages of 1 flight
+  (`internal/host/retime.go`). A world that is started with
+  `skyd -stall-dir` writes what each goroutine does at the next such
+  stall. What came after the link was up again is a fault of the
+  gateway and is told in jetway: the backlog of the peer waited out its
+  backoff, and 373 messages were given up.
 
 ## Open: the schedule by the local clock
 

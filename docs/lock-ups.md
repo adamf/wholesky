@@ -248,6 +248,15 @@ go run ./cmd/skystress -world http://127.0.0.1:8090 -secret demo -dur 9m
 curl -s '127.0.0.1:6060/debug/pprof/goroutine?debug=2' > /tmp/goroutines.txt
 ```
 
+A world can also keep that list by itself. With `skyd -stall-dir DIR` the
+world writes what each goroutine does to a new file of the directory when
+the day's loop has not turned for 30 seconds, 1 file for each time that
+the loop stands, and the warning in the log names the file. The file has
+the form of the profile above, and only the user of the process can read
+it. A flown world of 2 days is started with it, so that a loop that
+stands in the second day explains itself: nobody is at the keyboard with
+`curl` at that minute.
+
 In the list of goroutines, look for the one in `(*Sim).FlyDay`: it is
 the day's loop. What it waits for is the lock-up. Then find the
 goroutine that holds that lock: it is the one inside the same type's

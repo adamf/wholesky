@@ -126,7 +126,7 @@
       "title": "The day of 7 aircraft",
       "body": [
         {
-          "p": "A compiled world gives each aircraft 1 line of flights for the day. The graph has 7 of the 17 lines of Binter Canarias in the compiled sky, between 7 airports of the Canary Islands. Time runs across. An aircraft in the air is a diagonal, and an aircraft on the ground is a level line on its airport.",
+          "p": "A compiled world gives each aircraft a line of flights. By the UTC clock it is 1 line for each day. By the local clock an aircraft has a line for each day of the week, the manifest names the line that follows each line, and such a world is flown with the calendar. The graph has 7 of the 17 lines of Binter Canarias in the compiled sky by the UTC clock, between 7 airports of the Canary Islands. Time runs across. An aircraft in the air is a diagonal, and an aircraft on the ground is a level line on its airport.",
           "n": [
             "The lines are read from `world.json` of 26 December 2026: 518 carriers, 2,883 airports and 103,688 flights. The 7 lines are in [marey.json](docs/atlas/marey.json).",
             "The carrier and its airports are from OpenFlights. The aircraft type, the tail numbers and the times are the compiler's, and no airline flew this day."
@@ -414,7 +414,7 @@
         {
           "p": "On each of the 5 days fewer passengers miss a connection with the plan, by 3 % to 35 %, and more flights are cancelled: 2, 9, 7, 3 and 19 more. The solver's day has no reserve and no crew desk. It takes a leg that the roster cancelled for its crew as lost, where the crew desk gives many such legs a reserve. For that reason the desk of no carrier solves the day by itself until the carrier's policy says so.",
           "n": [
-            "On the recorded day the aircraft follow the record and not their lines. The solver had 1,119 of the 2,330 flights as cancelled with no move, and its plan was of a day that did not exist."
+            "On the recorded day the aircraft follow the record and not their lines. The solver had 1,119 of the 2,330 flights as cancelled with no move, and its plan was of a day that did not exist. The day of this plate is the compile by the UTC clock. Compiled with `-clock local -ferries`, the recorded day is in operating days: 22,984 flights with 95 ferries, and no aircraft breaks L1 to L3."
           ]
         },
         {
@@ -488,7 +488,7 @@
         {
           "p": "The third figure is 1 day of 1 carrier, and its delays are recorded. It is United's day of {plate money}. The world flies the delays that the on-time record of the United States has for each flight, and exports the day in the 109 columns of that record.",
           "n": [
-            "The day is the recorded day of 26 November 2025, flown on 25 December 2026 on wholesky v0.1.8. The counts are in [recorded-day.json](docs/atlas/recorded-day.json), from the `flights` set of the export. The world fills 48 of the 109 columns of this file.",
+            "The day is the recorded day of 26 November 2025, flown on 25 December 2026 on wholesky v0.1.8. The counts are in [recorded-day.json](docs/atlas/recorded-day.json), from the `flights` set of the export. The world fills 48 of the 109 columns of this file. The day of this plate is the compile by the UTC clock. Compiled with `-clock local -ferries`, the recorded day is in operating days: 22,984 flights with 95 ferries, and no aircraft breaks L1 to L3.",
             "[run-a-carrier.md, The flights as the on-time record has them](docs/run-a-carrier.md#the-flights-as-the-on-time-record-has-them)"
           ]
         },
@@ -514,11 +514,11 @@
       "title": "The cabins of an aircraft, and their fares",
       "body": [
         {
-          "p": "An aircraft has up to 4 cabins: first, business, premium economy and the main cabin. A layout is of an aircraft type and a kind of carrier. The seat map of departure control, the inventory, the loadsheet, the schedule, the fleet and the growth tool read the seats from that 1 place. A network carrier has the layouts of American, because 1 carrier's table gives each type of the world with 2, 3 and 4 cabins. An ultra-low-cost carrier has 1 cabin on each type.",
+          "p": "An aircraft has up to 4 cabins: first, business, premium economy and the main cabin. A layout is of an aircraft type and a carrier: 266 rows of 33 carriers and 117 rows of the 3 kinds. A carrier has its own row, then the row of the carrier of its kind and region with the most aircraft of the type, then the row of its kind. A world by the local clock names the cabins of each flight in its manifest, and a world by the UTC clock has the layouts of the kinds. A short-haul Airbus of British Airways, Lufthansa and Air France has a divider: 4 seats of a row of 6 are sold in front of it. The seat map of departure control, the inventory, the loadsheet, the schedule, the fleet and the growth tool read the seats from that 1 place. The rows of the network kind have the layouts of American, because 1 carrier's table gives each type of the world with 2, 3 and 4 cabins. An ultra-low-cost carrier has 1 cabin on each type.",
           "n": [
-            "The layouts are `layouts` in `internal/cabins/cabins.go`. jetway's `pkg/cabin` has the codes of the cabins, their order and the table of classes by cabin. [business.md, The layouts](docs/business.md#the-layouts)",
-            "A layout with the name of a carrier was read in the fleet table of that carrier's article in Wikipedia on 26 December 2026. A layout with no name is the world's own.",
-            "A type that the table does not have has 1 cabin of its seats. The growth tool leases 30 types, and 23 of them have no layout."
+            "The layouts are the table `internal/refdata/data/cabin-layouts.csv`, which `internal/cabins` reads. jetway's `pkg/cabin` has the codes of the cabins, their order and the table of classes by cabin. [business.md, The layouts](docs/business.md#the-layouts)",
+            "A layout with the name of a carrier was read in the fleet table of that carrier's article in Wikipedia on 31 December 2026, and the table has the page of each such row. A layout with no name is the world's own.",
+            "A type that the table does not have has 1 cabin of its seats."
           ]
         },
         {

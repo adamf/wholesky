@@ -28,7 +28,7 @@
       "id": "commercial",
       "name": "Carrier, commercial",
       "systems": [
-        {"id": "sked", "name": "schedule", "what": "The flights of the day, from the compiler or from an SSIM file.", "package": ["cmd/worldc", "jetway:pkg/ssim"]},
+        {"id": "sked", "name": "schedule", "what": "The flights of the week, from the compiler or from an SSIM file: by the local clock from the T-100 record, the tables of the flights that were flown for 62 carriers (ADSB.lol, ODbL 1.0), and the 2014 route file.", "package": ["cmd/worldc", "jetway:pkg/ssim"]},
         {"id": "fares", "name": "fares and pricing", "what": "The filing of the carrier and its pricing desk.", "package": ["internal/tariff", "internal/pricing", "jetway:pkg/fare"]},
         {"id": "inv", "name": "inventory, revenue management", "what": "The seats of each cabin of each flight, the limits of the classes and the price of the next seat.", "package": ["internal/rm", "internal/revenue", "internal/cabins", "jetway:pkg/inventory", "jetway:pkg/cabin"]},
         {"id": "res", "name": "reservations", "what": "The carrier's book of record.", "package": ["internal/host", "jetway:pkg/pnr", "jetway:pkg/gateway"]},

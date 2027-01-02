@@ -123,7 +123,7 @@ text{font-family:'ET Book','Iowan Old Style','Palatino Linotype',Palatino,'Book 
 <text x="116" y="218">billing between carriers</text>
 </g>
 <g>
-<title>schedule. The flights of the day, from the compiler or from an SSIM file.</title>
+<title>schedule. The flights of the week, from the compiler or from an SSIM file: by the local clock from the T-100 record, the tables of the flights that were flown for 62 carriers (ADSB.lol, ODbL 1.0), and the 2014 route file.</title>
 <line x1="292" y1="245" x2="1494" y2="245" class="lh"/>
 <text x="116" y="249">schedule</text>
 </g>

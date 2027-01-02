@@ -28,7 +28,7 @@ func week(airports []Airport, flights ...Flight) *Manifest {
 // ZZ is a network carrier, and the turn of its Airbus A320 is 50
 // minutes. The tail A flies AAA to BBB each day, from 600 to 660. The
 // tail B flies BBB to AAA each day, from 720 to 780. The line of A ends
-// at BBB, and its own next line begins at AAA: until 2 January 2027 the
+// at BBB, and its own next line begins at AAA: until 1 January 2027 the
 // aircraft of A was at AAA each morning with no flight from BBB.
 //
 // The aircraft that is at BBB at 660 is through its turn at 710, and

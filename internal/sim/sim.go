@@ -413,6 +413,10 @@ type Options struct {
 	// gate names the minute, so that each run flies the same hours, and
 	// the midnight with them (scripts/gate.sh).
 	StartMinute *float64
+	// StallDir is a directory where the world writes what each goroutine
+	// does when the day's loop has not turned for 30 seconds: 1 file for
+	// each time that the loop stands. With "" it writes none.
+	StallDir string
 	// clockAt is the tests' clock: the minute of the day at which the
 	// world starts, with the clock stopped. A world reads its clock when
 	// it puts a saved day back, before a test can set it.
@@ -660,6 +664,9 @@ type Sim struct {
 	// hold stops the clock while the day's books are written (hold.go).
 	hold clockHold
 	loop dayLoop
+	// stallDir is where the world writes what each goroutine does when
+	// the day's loop stands (Options.StallDir).
+	stallDir string
 	// fillWorkers is how many carriers' books are written at one time;
 	// zero is one for each processor.
 	fillWorkers int
@@ -910,6 +917,7 @@ func bootBase(ctx context.Context, m *world.Manifest, opts Options, withSwitch b
 		airports: map[string]world.Airport{},
 		consoles: map[string]http.Handler{},
 		log:      log, ctx: ctx, cancel: cancel,
+		stallDir: opts.StallDir,
 	}
 	s.loyal.Store(opts.Loyalty)
 	if opts.StartMinute != nil {

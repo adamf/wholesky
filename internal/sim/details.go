@@ -115,8 +115,10 @@ func (w seatWorld) LineOf(carrier, tail string) (any, bool) {
 	if _, ok := s.Tenants[code]; !ok || tail == "" {
 		return nil, false
 	}
+	// The line of an aircraft has each flight of its week, so it reads
+	// the timetable and not the flights of today.
 	var legs []world.Flight
-	for _, f := range s.Flights[code] {
+	for _, f := range s.timetable(code) {
 		if strings.ToUpper(regOf(f)) == tail {
 			legs = append(legs, f)
 		}
