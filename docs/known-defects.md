@@ -3221,6 +3221,60 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   Not done: the 3 entries at the end of
   [the desk that solves the day and the crews](#open-the-desk-that-solves-the-day-and-the-crews).
 
+- **The plan of the day cancelled a flight that the solver held for its
+  own aircraft.** Fixed on 1 January 2027, in jetway and in the world.
+  Found on the same day, in the test of the desk with the passengers at
+  2 in the policy. The solver's plan had N2 fly the 2 flights of N1,
+  come back to Chicago at 1200, and fly its own UA21 at 1230, 270
+  minutes late: 3,943,000 cents, 57,000 less than with UA21 cancelled.
+  The solver flies a flight that it holds at the place of its hold among
+  the flights. The pass of the plan of the day worked each leg at the
+  place of its scheduled time (`at := f.DepMin` in
+  `internal/dayplan/lines.go`). It worked UA21 when N2 was at Boston and
+  cancelled it for its aircraft: 2 flights cancelled where the plan said
+  1, and a day of 3,600,000 cents. No move was refused, so the desk did
+  not see it. A plan of the solver now says the minute to which it holds
+  a flight (`FlightPlan.Held` of `pkg/recovery`). The desk keeps it
+  (`Flight.HeldTo`), the pass works the leg at that place (`heldTo` and
+  `workedAt`), and the fleet follows the aircraft in the same order. The
+  crew of a later leg of the held leg's duty is where the held leg
+  begins, as in the solver. The next problem of the solver has the hold
+  (`Flight.Held`), so its day with no move is the plan's day. In the
+  test the day as flown now has UA21 270 minutes late and 1 flight
+  cancelled, and costs 3,243,000 cents: the plan less 100,000 of legs
+  with another aircraft and 600,000 of 2 aircraft out of place.
+  `TestAHeldFlightIsWorkedAtThePlaceOfItsHold` has the steps by hand.
+  Not done: a later leg of the duty that a reserve crew takes while the
+  held leg waits. The run of the duty then begins at that leg, and no
+  test has the held leg after it. A hold of a seat (`retime`) keeps the
+  place of the scheduled time.
+
+- **The desk's solver did not take an aircraft from an earlier flight of
+  its own.** Fixed on 1 January 2027, in jetway and in the world. Found
+  on the same day, in the test of the desk. N1 is at Denver and its 2
+  flights from Chicago, with 140 passengers, have no aircraft. The
+  solver's plan cost 2,800,000 cents: N2 flew the 2 flights, and the 2
+  flights of N2 with 40 passengers were cancelled. A plan by hand costs
+  1,300,000 cents: N3 flies the 2 flights in place of UA31, which leaves
+  Chicago 1 hour earlier with no passenger. That is 600,000 for UA31
+  cancelled, 100,000 for 2 legs with another aircraft, and 600,000 for
+  N1 and N3 out of place at night. The search of `pkg/recovery` gave a
+  flight in trouble only an aircraft that is at the station when the
+  flight leaves (`there`). It now also tries up to 2 aircraft that leave
+  the station before the flight (`leaving`), each only when the flights
+  that it gives up cost less to lose than the flight: the cost of a
+  cancelled flight and of each passenger with no seat. The solver's plan
+  of the test is now the 1,300,000. The desk that carries a plan out now
+  gives a leg that the plan does not fly the aircraft of the plan too:
+  UA31 has N1, which is at Denver, and is cancelled for its aircraft.
+  Before, UA31 kept N3, flew at 0600, and took N3 away from the flight
+  that the plan gave it. The day as flown costs 600,000 cents with the
+  morning at 0, where the plan says 700,000 with 100,000 of legs with
+  another aircraft. Not done: the measure is narrow. It counts each
+  passenger of a flight that is given up as a passenger with no seat,
+  and some of them have a seat on the flight that the aircraft takes, so
+  the search does not try some changes that cost less.
+
 ## Open: the day and its clock
 
 - **The tables of 14 days that were made before 25 December 2026 are of
@@ -5607,37 +5661,18 @@ flight, or it is refused. So a plan of the solver with a ferry after a
 flown leg, as the ferry to the airport where an aircraft must end the
 day, can still have that ferry refused for its pilots. The rule that is
 not built: the crew that flew the aircraft there flies the ferry when
-its duty has no later leg and its limits allow it. Not counted: the
-measure of the desk (`TestWhatTheDeskThatSolvesTheDayDoesOnAWorld`)
-now logs the ferries that were refused for their pilots, and of them
-those of an aircraft that had flown a leg, and it was not run.
+its duty has no later leg and its limits allow it. The measure of the
+desk (`TestWhatTheDeskThatSolvesTheDayDoesOnAWorld`) now logs the
+ferries that the day refused for their pilots, and of them those of an
+aircraft that had flown a leg. On 24 January 2027 it found none of that
+kind: the desk carried 1 plan out in the 4 days of the measure, on the
+day as the world draws it for WN. That plan had 4 ferries refused for
+their pilots before the repair and 1 after it, each of an aircraft that
+had flown no leg. The 1 that is left is not traced: the measure now
+logs the words of each such refusal.
 
 The roster is also not asked for the minute of the field. Reserves who
 are in their rest make a ferry at a crew base leave later than 90
 minutes after the callout, and a base with no reserve pilots of the
 type refuses it. That is part of the reserves in the solver's problem,
 above.
-
-**The desk's solver does not take an aircraft from an earlier flight
-of its own.** Found on 1 January 2027, in the test of the desk. N1 is
-at Denver and its 2 flights from Chicago, with 140 passengers, have no
-aircraft. The solver's plan costs 2,800,000 cents: N2 flies the 2
-flights, and the 2 flights of N2 with 40 passengers are cancelled. A
-plan by hand costs 1,300,000 cents: N3 flies the 2 flights in place of
-UA31, which leaves Chicago 1 hour earlier with no passenger. That is
-600,000 for UA31 cancelled, 100,000 for 2 legs with another aircraft,
-and 600,000 for N1 and N3 out of place at night. The search of
-`pkg/recovery` gives a flight in trouble to an aircraft that is at the
-station when the flight leaves. N3 has left on UA31 by then, so the
-search does not try it.
-
-**The plan of the day cancels a flight that the solver holds for its
-own aircraft.** Found on 1 January 2027, in the same test with the
-passengers at 2 in the policy. The solver's plan has N2 fly the 2
-flights of N1, come back to Chicago at 1200, and fly its own UA21 at
-1230, 270 minutes late: 3,943,000 cents, 57,000 less than with UA21
-cancelled. The desk carries the plan out and holds UA21 for 270
-minutes. The plan of the day works UA21 at the place of its scheduled
-time, when N2 is at Boston, and cancels it for its aircraft. The day as
-flown has 2 flights cancelled where the plan said 1, and costs
-3,600,000 cents. No move is refused, so the desk does not see it.

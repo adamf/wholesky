@@ -268,6 +268,7 @@ func TestWhatTheDeskThatSolvesTheDayDoesOnAWorld(t *testing.T) {
 							if tail, ok := strings.CutPrefix(step, "no ferry "); ok && strings.Contains(step, ": no crew is with ") {
 								in++
 								noPilots[1]++
+								t.Logf("      refused for its pilots at %04d: %s", at/60*100+at%60, step)
 								if flown[strings.SplitN(tail, " ", 2)[0]] {
 									noPilots[2]++
 								}

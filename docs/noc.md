@@ -1912,6 +1912,14 @@ again with the solver's numbers and keeps the 2 counts (`done.then`).
   ride a flight to it, and the desk tries the first 3 such flights that
   fly. The step then says `with a crew from` and the crew base. A ferry
   that the day refuses is in the count `refused`.
+- A leg that the plan does not fly, because the plan gave it to an
+  aircraft at another airport, has that aircraft in the plan of the day
+  too, and the plan of the day cancels it for its aircraft. The step
+  says that the aircraft has the leg and that the plan does not fly it.
+- A flight that the plan holds is worked at the place of its hold among
+  the legs of the day, as the solver flew it: its aircraft can fly other
+  legs first. The crew of a later leg of its duty is where the held leg
+  begins. The hold stands while the flight's own delay reaches it.
 - A flight that has left, and a flight whose cancellation was announced,
   are not changed.
 

@@ -111,6 +111,9 @@ type Flight struct {
 	ByHand bool
 	// Left says the world has flown the departure: see Plan.Depart.
 	Left bool
+	// HeldTo is the minute of the day to which a recovery plan holds the
+	// flight, and 0 when none does: see heldTo.
+	HeldTo int
 	// Queue is the minutes that the flight waits for the runway beyond the
 	// wait that its schedule or its record has: it takes off and lands
 	// that much later. Hold is the minutes that the tower holds it at its

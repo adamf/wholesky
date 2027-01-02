@@ -204,7 +204,7 @@ func (p *Plan) Problem(m *world.Manifest, carrier string, now int, opt SolveOpti
 				duties[crew] = append(duties[crew], dutyLeg{at: f.DepMin, from: f.From, to: f.To, in: true})
 			}
 			tail := p.aircraft(f)
-			fl := recovery.Flight{ID: key, From: f.From, To: f.To, Dep: f.DepMin, Arr: f.ArrMin, Aircraft: tail, Crew: crew, Type: f.Equipment, Left: left}
+			fl := recovery.Flight{ID: key, From: f.From, To: f.To, Dep: f.DepMin, Arr: f.ArrMin, Aircraft: tail, Crew: crew, Type: f.Equipment, Left: left, Held: heldTo(f, pf)}
 			if fl.Arr <= fl.Dep {
 				fl.Arr = fl.Dep + max(f.BlockMin, 1)
 			}
@@ -379,11 +379,16 @@ func (p *Plan) CarryOut(m *world.Manifest, carrier string, pl *recovery.Plan, no
 		pf := p.Flights[id]
 		return f, pf, pf != nil && !pf.Off && !gone(f, pf, now) && !p.released[id]
 	}
-	// The aircraft of each leg.
+	// The aircraft of each leg. A leg that the plan does not fly has the
+	// aircraft of the plan too. The solver gives 2 aircraft each other's
+	// legs, and a leg that went to an aircraft at another airport does not
+	// fly in its day. The plan of the day must have that leg with that
+	// aircraft, and not with the aircraft that the plan needs for another
+	// leg: the leg would fly first and take the aircraft away.
 	for _, fp := range pl.Flights {
 		f, _, ok := open(fp.ID)
 		was := p.aircraft(f)
-		if !ok || fp.Cancelled || fp.Aircraft == "" || fp.Aircraft == was {
+		if !ok || fp.Aircraft == "" || fp.Aircraft == was {
 			continue
 		}
 		if ta, tb := typeOf(all, carrier, fp.Aircraft), typeOf(all, carrier, f.Tail); ta != tb {
@@ -399,10 +404,20 @@ func (p *Plan) CarryOut(m *world.Manifest, carrier string, pl *recovery.Plan, no
 		for _, t := range []string{was, fp.Aircraft, f.Tail} {
 			touched[lineKey(carrier, t)] = true
 		}
+		if fp.Cancelled {
+			done.Steps = append(done.Steps, fmt.Sprintf("%s has %s in place of %s, and the plan does not fly it", fp.Aircraft, fp.ID, was))
+			continue
+		}
 		done.Swapped++
 		done.Steps = append(done.Steps, fmt.Sprintf("%s flies %s in place of %s", fp.Aircraft, fp.ID, was))
 	}
-	// The flights that the plan cancels and those that it holds.
+	// The flights that the plan cancels and those that it holds. A flight
+	// that the plan holds keeps the minute of its hold: the plan of the day
+	// works it at the place of that minute, as the solver flew it (heldTo).
+	held := map[string]int{}
+	for _, fp := range pl.Flights {
+		held[fp.ID] = fp.Held
+	}
 	for _, mv := range pl.Moves {
 		f, pf, ok := open(mv.Flight)
 		if !ok || mv.Forced {
@@ -421,7 +436,7 @@ func (p *Plan) CarryOut(m *world.Manifest, carrier string, pl *recovery.Plan, no
 			if mv.Minutes <= pf.DepDelay {
 				continue
 			}
-			pf.Own = max(pf.Own, mv.Minutes)
+			pf.Own, pf.HeldTo = max(pf.Own, mv.Minutes), held[mv.Flight]
 			done.Held++
 			done.Steps = append(done.Steps, fmt.Sprintf("hold %s to %d minutes after its time", mv.Flight, mv.Minutes))
 		default:

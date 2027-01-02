@@ -111,19 +111,15 @@ func solveLeg(n, from, to string, dep int, tail string) world.Flight {
 // ferry. With a minute alone, 1030, and the passengers at 2, its plan had
 // that ferry and said 3,548,000.
 //
-// The plan gives N2, which is at Chicago, the 2 legs of N1, and they
-// leave on time: 2 legs with another aircraft, 100,000. UA21 and UA22
-// then have no aircraft: 1,200,000, and their 40 passengers have no seat,
-// 1,200,000. N1 ends the day at Denver, 300,000. The day costs 2,800,000.
-//
-// A plan that costs less is there by hand, and the search of the solver
-// does not find it: N3 flies UA1 and UA2 in place of UA31, which has no
-// passenger. UA31 cancelled costs 600,000, the 2 legs with another
-// aircraft 100,000, and N1 and N3 out of place tonight 600,000:
-// 1,300,000. The search gives a flight in trouble to an aircraft that is
-// at the station when the flight leaves, and N3 has left on UA31 by then
-// (docs/known-defects.md, "The desk's solver does not take an aircraft
-// from an earlier flight of its own").
+// N3 is at Chicago for UA31 at 0600, which has no passenger. UA31 costs
+// 600,000 to lose, and UA1 600,000 + 100 x 30,000 = 3,600,000. The plan
+// has N3 leave UA31 and fly the 2 legs of N1, on time: 2 legs with another
+// aircraft, 100,000. UA31 has N1, which is at Denver, and does not fly:
+// 600,000. N1 and N3 are out of place tonight, 600,000. The day costs
+// 1,300,000. Until 1 January 2027 the search gave a flight in trouble only
+// an aircraft that was at the station when the flight left: N2 flew UA1
+// and UA2, its own 2 flights and their 40 passengers were lost, and the
+// plan cost 2,800,000.
 func TestTheDeskThatSolvesTheDayThroughTheWorldsServer(t *testing.T) {
 	s, call := solveWorld(t, map[string]string{"UA/N1": "DEN"})
 	one := s.Manifest.Flights[0]
@@ -143,11 +139,11 @@ func TestTheDeskThatSolvesTheDayThroughTheWorldsServer(t *testing.T) {
 	}
 	code, v = call("GET", "/carrier/UA/recovery?plan=1", "", nil)
 	plan, _ := v["plan"].(map[string]any)
-	if code != 200 || plan == nil || num(plan["before"]) != 5700000 || num(plan["cost"]) != 2800000 || num(plan["flights"]) != 5 || num(plan["aircraft"]) != 3 || num(plan["passengers"]) != 180 {
+	if code != 200 || plan == nil || num(plan["before"]) != 5700000 || num(plan["cost"]) != 1300000 || num(plan["flights"]) != 5 || num(plan["aircraft"]) != 3 || num(plan["passengers"]) != 180 {
 		t.Fatalf("the plan that was asked for: %d %v", code, plan)
 	}
 	before, count := plan["before_count"].(map[string]any), plan["count"].(map[string]any)
-	if num(before["cancelled"]) != 2 || num(before["no_seat"]) != 140 || num(before["aircraft_out"]) != 1 || num(count["cancelled"]) != 2 || num(count["no_seat"]) != 40 || num(count["ferries"]) != 0 || num(count["pax_delay_min"]) != 0 || num(count["delay_min"]) != 0 || num(count["late"]) != 0 || num(count["aircraft_out"]) != 1 {
+	if num(before["cancelled"]) != 2 || num(before["no_seat"]) != 140 || num(before["aircraft_out"]) != 1 || num(count["cancelled"]) != 1 || num(count["no_seat"]) != 0 || num(count["ferries"]) != 0 || num(count["pax_delay_min"]) != 0 || num(count["delay_min"]) != 0 || num(count["late"]) != 0 || num(count["aircraft_out"]) != 2 {
 		t.Errorf("the day with no move %v, and under the plan %v", before, count)
 	}
 	// The problem says when each aircraft can leave as a ferry: N1 after
@@ -161,20 +157,17 @@ func TestTheDeskThatSolvesTheDayThroughTheWorldsServer(t *testing.T) {
 		t.Errorf("the aircraft can leave as a ferry from %v: want N1 after the ride UA21/ORD, and N2 and N3 from 390", ferry)
 	}
 	moves, _ := plan["moves"].([]any)
-	if len(moves) != 4 {
+	if len(moves) != 3 {
 		t.Fatalf("the moves of the plan: %v", moves)
 	}
 	for _, x := range moves[:2] {
 		mv := x.(map[string]any)
-		if mv["kind"] != "swap" || num(mv["cost"]) != 50000 || mv["aircraft"] != "N2" || mv["was"] != "N1" || num(mv["saves"]) != 2900000 || (mv["flight"] == dayplan.Key(one) && num(mv["passengers"]) != 100) {
+		if mv["kind"] != "swap" || num(mv["cost"]) != 50000 || mv["aircraft"] != "N3" || mv["was"] != "N1" || num(mv["saves"]) != 4400000 || (mv["flight"] == dayplan.Key(one) && num(mv["passengers"]) != 100) {
 			t.Errorf("a swap of the plan: %v", mv)
 		}
 	}
-	for _, x := range moves[2:] {
-		mv := x.(map[string]any)
-		if mv["kind"] != "cancel" || mv["forced"] != true || num(mv["cost"]) != 1200000 || num(mv["passengers"]) != 20 {
-			t.Errorf("a flight that the plan does not fly: %v", mv)
-		}
+	if mv := moves[2].(map[string]any); mv["kind"] != "cancel" || mv["forced"] != true || mv["flight"] != "UA31/ORD" || mv["aircraft"] != "N1" || num(mv["cost"]) != 600000 || num(mv["passengers"]) != 0 {
+		t.Errorf("the flight that the plan does not fly: %v", mv)
 	}
 	for _, x := range moves {
 		if mv := x.(map[string]any); mv["kind"] == "ferry" {
@@ -186,7 +179,7 @@ func TestTheDeskThatSolvesTheDayThroughTheWorldsServer(t *testing.T) {
 		l := x.(map[string]any)
 		lines[fmt.Sprint(l["name"])] = [2]int{num(l["cost"]), num(l["before"])}
 	}
-	for name, want := range map[string][2]int{"swaps": {100000, 0}, "cancelled flights": {1200000, 1200000}, "passengers with no seat": {1200000, 4200000}, "ferries": {0, 0}, "passenger delay": {0, 0}, "aircraft out of place": {300000, 300000}} {
+	for name, want := range map[string][2]int{"swaps": {100000, 0}, "cancelled flights": {600000, 1200000}, "passengers with no seat": {0, 4200000}, "ferries": {0, 0}, "passenger delay": {0, 0}, "aircraft out of place": {600000, 300000}} {
 		if lines[name] != want {
 			t.Errorf("the line %q is %v under the plan and with no move, want %v", name, lines[name], want)
 		}
@@ -226,17 +219,10 @@ func TestTheDeskThatSolvesTheDayThroughTheWorldsServer(t *testing.T) {
 		t.Errorf("the audit has the policy %q", got)
 	}
 	// With the passengers at 2: 1,200,000 + 2 x 4,200,000 + 300,000 with
-	// no move. The plan with UA21 and UA22 cancelled costs 100,000 +
-	// 1,200,000 + 2 x 1,200,000 + 300,000 = 4,000,000. The solver's plan
-	// costs 57,000 less: N2 is at Chicago again at 1200 and flies UA21 at
-	// 1230, 270 minutes late. That is 255 x 5,000 = 1,275,000 for the
-	// flight, 20 passengers x 270 x 20 = 108,000, and 20 x 3,000 for 3
-	// hours late, 1,443,000. UA22 is cancelled, 600,000, and its 20
-	// passengers have no seat, 1,200,000. N1 and N2 are at Denver tonight,
-	// 600,000, and 2 legs have another aircraft, 100,000: 3,943,000. The
-	// plan has no ferry: the pilots of a ferry of N1 ride UA21.
+	// no move. The plan has no passenger with a cost, and is the same
+	// 1,300,000.
 	_, v = call("GET", "/carrier/UA/recovery?plan=1", "", nil)
-	if plan, _ = v["plan"].(map[string]any); num(plan["before"]) != 9900000 || num(plan["cost"]) != 3943000 || num(plan["count"].(map[string]any)["ferries"]) != 0 || num(v["policy"].(map[string]any)["cancels"]) != 0 {
+	if plan, _ = v["plan"].(map[string]any); num(plan["before"]) != 9900000 || num(plan["cost"]) != 1300000 || num(plan["count"].(map[string]any)["ferries"]) != 0 || num(v["policy"].(map[string]any)["cancels"]) != 0 {
 		t.Errorf("with the passengers at 2 the plan is %v at %v, and the policy %v", plan["before"], plan["cost"], v["policy"])
 	}
 	call("POST", "/carrier/UA/act", token, airline.Action{Kind: "recovery", Policy: "passengers=1 morning=0"})
@@ -246,17 +232,20 @@ func TestTheDeskThatSolvesTheDayThroughTheWorldsServer(t *testing.T) {
 	if plan, _ = v["plan"].(map[string]any); num(plan["before"]) != 5400000 {
 		t.Errorf("with the morning at 0 the day with no move is %v, want 5400000", plan["before"])
 	}
-	// The lever that solves: the desk carries the plan out. N2 gets the 2
-	// legs of N1. The desk asks for no ferry, and none is refused. With
-	// the morning at 0 the plan costs 100,000 + 1,200,000 + 1,200,000 =
-	// 2,500,000, and the day with no move 5,400,000.
+	// The lever that solves: the desk carries the plan out. N3 gets the 2
+	// legs of N1, and N1 gets UA31, which the plan does not fly. The desk
+	// asks for no ferry, and no move is refused. With the morning at 0 the
+	// plan costs 100,000 + 600,000 = 700,000, and the day with no move
+	// 5,400,000.
 	//
-	// The day after the plan is the day that the plan said. UA21 has no
-	// aircraft at Chicago, and UA22, whose aircraft is not at Denver, has
-	// its crew at Chicago: 2 cancelled flights, 1,200,000, and their 40
-	// passengers with no seat, 1,200,000. The day as flown costs 2,400,000:
-	// the plan's 2,500,000 less the 100,000 of 2 legs with another
-	// aircraft, which the count of the day as flown does not have.
+	// The day after the plan is the day that the plan said. UA31 has N1,
+	// which is at Denver, and the plan of the day cancels it for its
+	// aircraft: 600,000, with no passenger. N3 flies UA1 and UA2 on time.
+	// The day as flown costs 600,000: the plan's 700,000 less the 100,000
+	// of 2 legs with another aircraft, which the count of the day as flown
+	// does not have. The desk once left a leg that the plan did not fly
+	// with its own aircraft: UA31 then flew with N3 at 0600, and UA1 had no
+	// aircraft.
 	code, out = call("POST", "/carrier/UA/act", token, airline.Action{Kind: "solve"})
 	if code != 200 || !strings.Contains(fmt.Sprint(out["result"]), "the desk solved the day (a seat asked) and carried the plan out") {
 		t.Fatalf("the lever that solves: %d %v", code, out)
@@ -264,12 +253,12 @@ func TestTheDeskThatSolvesTheDayThroughTheWorldsServer(t *testing.T) {
 	_, v = call("GET", "/carrier/UA/recovery", "", nil)
 	last, _ := v["last"].(map[string]any)
 	done, _ := last["done"].(map[string]any)
-	if last == nil || last["choice"] != "take" || last["why"] != "a seat asked" || done == nil || num(last["cost"]) != 2500000 || num(last["before"]) != 5400000 {
+	if last == nil || last["choice"] != "take" || last["why"] != "a seat asked" || done == nil || num(last["cost"]) != 700000 || num(last["before"]) != 5400000 {
 		t.Fatalf("the last plan of the desk: %v", last)
 	}
 	steps, _ := done["steps"].([]any)
-	if num(done["swapped"]) != 2 || num(done["ferried"]) != 0 || num(done["refused"]) != 0 || num(done["cancelled"]) != 0 || len(steps) != 2 {
-		t.Errorf("the desk did %v: want 2 legs with another aircraft, no ferry and no move refused", done)
+	if num(done["swapped"]) != 2 || num(done["ferried"]) != 0 || num(done["refused"]) != 0 || num(done["cancelled"]) != 0 || len(steps) != 3 || steps[2] != "N1 has UA31/ORD in place of N3, and the plan does not fly it" {
+		t.Errorf("the desk did %v: want 2 legs with another aircraft, UA31 with N1, no ferry and no move refused", done)
 	}
 	for _, x := range steps {
 		if strings.Contains(fmt.Sprint(x), "ferry") {
@@ -277,31 +266,40 @@ func TestTheDeskThatSolvesTheDayThroughTheWorldsServer(t *testing.T) {
 		}
 	}
 	planned := last["count"].(map[string]any)
-	if then := done["then"].(map[string]any); num(then["cancelled"]) != 2 || num(then["no_seat"]) != 40 || num(then["delay_min"]) != 0 || num(then["late"]) != 0 || num(then["pax_delay_min"]) != 0 || num(then["ferries"]) != 0 || num(done["then_cost"]) != 2400000 ||
+	if then := done["then"].(map[string]any); num(then["cancelled"]) != 1 || num(then["no_seat"]) != 0 || num(then["delay_min"]) != 0 || num(then["late"]) != 0 || num(then["pax_delay_min"]) != 0 || num(then["ferries"]) != 0 || num(done["then_cost"]) != 600000 ||
 		num(then["cancelled"]) != num(planned["cancelled"]) || num(then["no_seat"]) != num(planned["no_seat"]) || num(done["then_cost"]) != num(last["cost"])-100000 {
-		t.Errorf("the day after the plan: %v at %v, and the plan said %v at %v: want 2 flights cancelled and 40 passengers with no seat in each, and 2,400,000 after the plan", then, done["then_cost"], planned, last["cost"])
+		t.Errorf("the day after the plan: %v at %v, and the plan said %v at %v: want 1 flight cancelled and no passenger with no seat in each, and 600,000 after the plan", then, done["then_cost"], planned, last["cost"])
 	}
-	to, back := s.fate.Of(s.Manifest.Flights[2]), s.fate.Of(s.Manifest.Flights[3])
-	if a := s.fate.Of(one); a.Cancelled || a.DepDelay != 0 || s.fate.Aircraft(one) != "N2" || !to.NoAircraft() || !back.Cancelled || len(s.fate.Ferries("UA")) != 0 {
-		t.Errorf("UA1 after the plan: %+v with %s; UA21 is %q and UA22 %q; %d ferries: want UA1 on time with N2, UA21 with no aircraft, UA22 cancelled, and no ferry",
-			a, s.fate.Aircraft(one), to.Reason, back.Reason, len(s.fate.Ferries("UA")))
+	early := s.Manifest.Flights[4]
+	if a := s.fate.Of(one); a.Cancelled || a.DepDelay != 0 || s.fate.Aircraft(one) != "N3" || !s.fate.Of(early).NoAircraft() || s.fate.Aircraft(early) != "N1" || s.fate.Of(s.Manifest.Flights[2]).Cancelled || s.fate.Of(s.Manifest.Flights[3]).Cancelled || len(s.fate.Ferries("UA")) != 0 {
+		t.Errorf("UA1 after the plan: %+v with %s; UA31 is %q with %s; %d ferries: want UA1 on time with N3, UA31 with N1 and no aircraft, UA21 and UA22 on time, and no ferry",
+			a, s.fate.Aircraft(one), s.fate.Of(early).Reason, s.fate.Aircraft(early), len(s.fate.Ferries("UA")))
 	}
-	// The same day with the passengers at 2, carried out. The plan is the
-	// 3,943,000 above, with no ferry, and the desk asks for none: no move
-	// is refused. The desk holds UA21 for 270 minutes, as the plan says.
+	// A day on which N3 does not leave UA31: UA31 has 110 passengers, and
+	// the passengers are at 2 in the policy. UA31 costs 600,000 + 110 x
+	// 60,000 = 7,200,000 to lose and UA1 6,600,000. The plan is then the
+	// one with N2. N2 flies UA1 and UA2, is at Chicago again at 1200, and
+	// flies its own UA21 at 1230, 270 minutes late: 255 x 5,000 =
+	// 1,275,000 for the flight, 20 passengers x 270 x 20 = 108,000, and 20
+	// x 3,000 for 3 hours late, 1,443,000. UA22 is cancelled, 600,000, and
+	// its 20 passengers have no seat, 1,200,000. N1 and N2 are at Denver
+	// tonight, 600,000, and 2 legs have another aircraft, 100,000:
+	// 3,943,000, which is 57,000 less than with UA21 cancelled. The plan
+	// has no ferry: the pilots of a ferry of N1 ride UA21. No move is
+	// refused. The desk holds UA21 for 270 minutes, as the plan says.
 	//
-	// The day after this plan is not the day that the plan said, for a
-	// cause that is no ferry. The plan of the day works UA21 at the place
-	// of its scheduled time, when N2 is at Boston, and cancels it for its
-	// aircraft. So 2 flights are cancelled, 1,200,000, and their 40
-	// passengers have no seat, 2 x 1,200,000: the day as flown costs
-	// 3,600,000. By hand from the plan: 3,943,000, less the 1,443,000 of
-	// UA21 late, with the 1,800,000 of UA21 cancelled, less the 100,000 of
-	// the legs with another aircraft and the 600,000 of the morning, which
-	// the count of the day as flown does not have. It is an open entry of
-	// docs/known-defects.md ("The plan of the day cancels a flight that
-	// the solver holds for its own aircraft").
+	// The day after the plan is the day that the plan said. The plan of
+	// the day works UA21 at the place of its hold, 1230, after the 2 legs
+	// that N2 flies first, as the solver did: UA21 leaves 270 minutes
+	// late, 1,443,000. UA22 is cancelled, 600,000, and its 20 passengers
+	// have no seat, 1,200,000. The day as flown costs 3,243,000: the
+	// plan's 3,943,000 less the 100,000 of the legs with another aircraft
+	// and the 600,000 of the morning, which the count of the day as flown
+	// does not have. Until 1 January 2027 the plan of the day worked UA21
+	// at the place of 0800, when N2 was at Boston, and cancelled it: 2
+	// flights cancelled where the plan said 1, and 3,600,000.
 	s2, call2 := solveWorld(t, map[string]string{"UA/N1": "DEN"})
+	s2.seatsFeed[revenue.Key("UA", "0031", "ORD")] = 110
 	_, taken = call2("POST", "/carrier/UA/take", "", map[string]string{"holder": "a test"})
 	token, _ = taken["token"].(string)
 	call2("POST", "/carrier/UA/act", token, airline.Action{Kind: "recovery", Policy: "passengers=2 cancels=0"})
@@ -311,9 +309,14 @@ func TestTheDeskThatSolvesTheDayThroughTheWorldsServer(t *testing.T) {
 	_, v = call2("GET", "/carrier/UA/recovery", "", nil)
 	last, _ = v["last"].(map[string]any)
 	done, _ = last["done"].(map[string]any)
-	if then := done["then"].(map[string]any); num(last["cost"]) != 3943000 || num(done["refused"]) != 0 || num(done["ferried"]) != 0 || num(then["cancelled"]) != 2 || num(then["no_seat"]) != 40 || num(done["then_cost"]) != 3600000 ||
-		num(done["then_cost"]) != num(last["cost"])-1443000+1800000-100000-600000 || len(s2.fate.Ferries("UA")) != 0 {
-		t.Errorf("with the passengers at 2 the plan said %v, the desk did %v, and the day is %v at %v: want 3,943,000, no ferry and none refused, and 2 flights cancelled at 3,600,000", last["cost"], done, then, done["then_cost"])
+	planned = last["count"].(map[string]any)
+	if then := done["then"].(map[string]any); num(last["cost"]) != 3943000 || num(done["refused"]) != 0 || num(done["ferried"]) != 0 || num(done["held"]) != 1 || num(then["cancelled"]) != 1 || num(then["no_seat"]) != 20 ||
+		num(then["delay_min"]) != 270 || num(then["late"]) != 1 || num(then["pax_delay_min"]) != 5400 || num(done["then_cost"]) != 3243000 || num(done["then_cost"]) != num(last["cost"])-100000-600000 ||
+		num(then["cancelled"]) != num(planned["cancelled"]) || num(then["no_seat"]) != num(planned["no_seat"]) || num(then["delay_min"]) != num(planned["delay_min"]) || len(s2.fate.Ferries("UA")) != 0 {
+		t.Errorf("with the passengers at 2 the plan said %v at %v, the desk did %v, and the day is %v at %v: want 3,943,000, no ferry and none refused, and the plan's day: 1 flight cancelled, 1 flight 270 minutes late, 3,243,000", planned, last["cost"], done, then, done["then_cost"])
+	}
+	if a := s2.fate.Of(s2.Manifest.Flights[2]); a.Cancelled || a.DepDelay != 270 || a.Reserve || s2.fate.Aircraft(s2.Manifest.Flights[2]) != "N2" {
+		t.Errorf("UA21 after the plan: %+v, want it 270 minutes late with N2 and its own crew", a)
 	}
 }
 

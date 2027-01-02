@@ -583,6 +583,11 @@ type event struct {
 	// left says the leg's time of departure was before the present when
 	// the pass began.
 	left bool
+	// crewAt is the airport where the crew of the leg is when an earlier
+	// leg of its duty is worked after this one, because a recovery plan
+	// holds that leg (heldTo): where the held leg begins. It is "" for a
+	// leg that is worked in the order of its duty.
+	crewAt string
 }
 
 // wentOn is a leg or a ferry that has left, for a leg that the pass works
@@ -644,6 +649,29 @@ func (p *Plan) tally(pf *Flight, sign int) {
 	if pf.night() {
 		p.Summary.Night += sign
 	}
+}
+
+// heldTo is the minute to which a recovery plan holds a leg, and 0 when
+// no plan holds it. A plan of the solver holds a flight to a minute, and
+// the solver flies that flight at the place of that minute among the
+// others: its aircraft can fly other legs first (recovery.FlightPlan.Held).
+// The hold stands while the leg's own delay reaches it. A seat that gives
+// the leg an earlier time takes the hold away.
+func heldTo(f world.Flight, pf *Flight) int {
+	if pf != nil && pf.HeldTo > 0 && f.DepMin+pf.Own >= pf.HeldTo {
+		return pf.HeldTo
+	}
+	return 0
+}
+
+// workedAt is the minute at whose place the pass works a leg among the
+// legs and the ferries of the day: its scheduled time, or the minute to
+// which a recovery plan holds it. The solver and the plan of the day have
+// 1 rule for the place of a held flight. Until 1 January 2027 the pass
+// worked a held leg at the place of its scheduled time, before the legs
+// that its aircraft flew first, and cancelled it for its aircraft.
+func workedAt(f world.Flight, pf *Flight) int {
+	return max(f.DepMin, heldTo(f, pf))
 }
 
 // gone says a leg's time of departure is before the present.
@@ -886,7 +914,7 @@ func (p *Plan) work(m *world.Manifest, lineKeys []string, now int, again bool) {
 				if d.line != lk {
 					pf.DutyTail = dr.tail
 				}
-				at := f.DepMin
+				at := workedAt(f, pf)
 				legAt[Key(f)] = at
 				prevArr, prevKey := -1, ""
 				if i := place[Key(f)]; i > 0 {
@@ -1020,6 +1048,27 @@ func (p *Plan) work(m *world.Manifest, lineKeys []string, now int, again bool) {
 		}
 		return a.key < b.key
 	})
+	// A leg that a recovery plan holds is worked after the legs that its
+	// aircraft flies first, and so after later legs of its own duty. The
+	// crew of such a later leg has not flown the held leg: it is at the
+	// airport where the held leg begins, and the leg does not have it. The
+	// solver has the same crew at the same airport. heldLeg is the first
+	// leg of each duty that is held and is still to come in the order.
+	heldLeg := map[*dutyRun]*event{}
+	for i := len(evs) - 1; i >= 0; i-- {
+		ev := &evs[i]
+		if ev.ferry != nil {
+			continue
+		}
+		if h := heldLeg[ev.duty]; h != nil && h.k < ev.k {
+			ev.crewAt = h.f.From
+		}
+		if heldTo(ev.f, p.Flights[ev.key]) > 0 {
+			if h := heldLeg[ev.duty]; h == nil || ev.k < h.k {
+				heldLeg[ev.duty] = ev
+			}
+		}
+	}
 	// Gone on. The pass works the legs in the order of the schedule, and has
 	// each aircraft and each crew where the leg before left them. A leg that
 	// is still to come can be before a leg that has left: a seat put it back
@@ -1501,6 +1550,10 @@ func (p *Plan) workLeg(ev event, a *acRun, runs map[string]*dutyRun, hubs map[st
 	f, dr, k := ev.f, ev.duty, ev.k
 	key := Key(f)
 	pf := p.Flights[key]
+	if ev.crewAt != "" && dr.stuck == "" {
+		// The crew waits for a leg of its duty that is held: see crewAt.
+		dr.stuck = ev.crewAt
+	}
 	if k == dr.lo && dr.part > 0 && !dr.joined {
 		// The crew comes off another aircraft.
 		p.join(dr)
@@ -2746,7 +2799,7 @@ func (p *Plan) fleetOfType(m *world.Manifest, carrier string, now int, typ strin
 		tails = append(tails, lk[len(carrier)+1:])
 		for i, f := range all[lk] {
 			a := p.aircraft(f)
-			by[a] = append(by[a], item{f: f, at: f.DepMin})
+			by[a] = append(by[a], item{f: f, at: workedAt(f, p.Flights[Key(f)])})
 			if i > 0 {
 				before[Key(f)] = Key(all[lk][i-1])
 			}
