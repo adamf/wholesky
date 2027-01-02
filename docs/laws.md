@@ -656,6 +656,11 @@ Invariants:
   right by the delay as it is now. When the delay grows, each passenger who
   holds the flight answers again. When the delay falls under the limit, a
   passenger who has not answered has no refund.
+- **C4. A passenger is owed 1 time.** The law counts 1 delay for a
+  passenger: the delay at the final destination of the booking. The line
+  passenger rights has a passenger in 1 sum only. A passenger who missed a
+  connection because a flight was late is in the sum of the missed
+  connections, and is not in the sum of that flight.
 
 What a passenger is owed, as the pages have it:
 
@@ -676,6 +681,52 @@ themselves, the agency's page on food, drink and a hotel, and what Canada
 owes a passenger who is denied boarding. Not built: the other carrier's
 flight after 9 hours under Canada's rules. The carrier's own policy of
 reaccommodation decides how far a passenger goes.
+
+A passenger with 1 booking of 2 flights, when the first flight lands late
+and the passenger misses the second:
+
+| Rule | Where | The model |
+| --- | --- | --- |
+| The final destination is the destination on the ticket, or the destination of the last flight when the flights connect directly. Compensation is owed to a passenger on directly connecting flights who is at the final destination 3 hours late or more. A delay at the departure is not a condition: the first flight of the judgment left about 2 hours and 30 minutes late, and the passenger was at the final destination 11 hours late | Regulation 261, Article 2(h), as the judgment quotes it, and the Court of Justice in Folkerts, C-11/11, paragraphs 33 to 35 and the ruling (eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:62011CJ0011) | `owedMisconnect` in `internal/sim/airline.go`: the delay is the wait for the carrier's next flight over the pair of the missed flight, and the cause is the first flight's |
+| The distance is from the first point of departure to the final destination by the great circle, and not the distance flown | The Court of Justice in Bossen, C-559/16, the ruling (eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:62016CJ0559) | the tariff's distance between the first airport and the last, and the sum of the 2 flights where the tariff has none |
+| The flights are of 1 reservation. Nothing is owed to a passenger who misses the flight because of a delay at a security check | The European Union's page "Air passenger rights" (europa.eu/youreurope/citizens/travel/passenger-rights/air/index_en.htm) | the counter gives a passenger who connects 1 arrival of the same carrier, and the world has no delay at a security check for that passenger |
+| The compensation is by how late the passenger arrived at the final destination airport | Canadian Transportation Agency, "Flight delays and cancellations" (protection-passager-passenger.otc-cta.gc.ca) | `owedMisconnect`, with Canada's amounts for 3, 6 and 9 hours |
+| A delay is significant by the arrival at the destination airport of the itinerary: 3 hours or more on a domestic itinerary, and 6 hours or more on an international one. An itinerary with more connection points is a significant change too. The right is to the money back, and the rule gives no compensation | 14 CFR 260.2 (law.cornell.edu/cfr/text/14/260.2) | no compensation. The meal after a wait of 3 hours is the model's, as for a delayed flight |
+
+The line passenger rights has 2 sums for a flight that lands late. C4 says
+which passengers each sum keeps:
+
+| Sum | Passengers | Owed by |
+| --- | --- | --- |
+| The late flight's own (`owedHere`) | the passengers that the flight carried, less those who missed a connection off it: the passengers whose booking ends at its airport, and those who made their next flight | the flight's own delay. For a flight that lands at another airport, the time at which the passengers are at their own airport |
+| The missed connections (`misconnectCost`) | each passenger who missed a flight because the flight before it was late | the delay at the final destination of the booking |
+
+An example, which is the test
+`TestAPassengerWhoMissesAConnectionIsOwedOnce`. A flight of 430 km under
+Regulation 261 lands 3 hours late with 40 passengers. 17 of them miss the
+next flight, and are at the final destination 400 minutes late. Each of the
+23 is owed 250 euros and a meal: 28,500 cents. Each of the 17 is owed 400
+euros and a meal, for a booking of more than 1,500 km in the Community:
+44,700 cents. The line is 1,415,400 cents. Before 1 January 2027 the first
+sum had each of the 40, and the line was 1,899,900. The same flight under
+Canada's rules, with 14 who miss, is 26 at 30,700 and 14 at 52,600:
+1,534,600 cents. Under the rule of the United States, with 5 who miss, each
+of the 40 is owed 1 meal: 60,000 cents.
+
+The model does not hold C4 for 2 kinds of passenger. A passenger who
+connects off a late flight and makes the next flight is in the late
+flight's own sum, and the law counts the delay at the final destination,
+which is the next flight's. A passenger whose first flight is cancelled is
+in the sum of the cancelled flight, and the counter of the next flight
+counts a missed connection too. The cause of each is 1 thing: the counter
+draws the arrival that a passenger connects off, and that arrival is not a
+flight of the passenger's booking. `docs/known-defects.md` has the entries,
+with what each was on a day of 8 carriers.
+
+Not read: Article 2(h) of Regulation 261 on a page of the regulation: the
+judgment quotes it. Not read: Canada's regulations themselves on a
+passenger with connecting flights. No rule of the United States for a meal
+or a hotel after a missed connection was found: 14 CFR 260.2 has none.
 
 ### What a party knows of a flight's time
 

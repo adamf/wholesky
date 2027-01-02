@@ -35,7 +35,9 @@ package sim
 // "diversions": the road, or a seat on the flight onward. The second is
 // what the law owes a passenger who arrives that late, on the line
 // "passenger rights", in place of what it owes for the flight's own
-// delay.
+// delay. The second cost is not for a passenger who missed a connection
+// at the airport: the law owes that passenger 1 time, by the delay at the
+// final destination of the booking (owedHere).
 //
 // The aircraft is where it landed. The plan has it there, the next leg of
 // its line has no aircraft, and the operations desk recovers the line or
@@ -149,7 +151,7 @@ func (s *Sim) diversionOf(f world.Flight, fate dayplan.Flight, passengers int, p
 	intra := rights.Intra(reg, from.Country, to.Country)
 	owed := rights.For(rights.Disruption{Regime: reg, KM: f.KM, Intra: intra, Domestic: intra, Cause: causeOf(fate),
 		ArrDelay: d.Late, DepDelay: d.Late, Overnight: how == flownOn})
-	d.Owed = int64(passengers) * (owed.Compensation + owed.Care)
+	d.Owed = int64(s.owedHere(f, passengers)) * (owed.Compensation + owed.Care)
 	switch {
 	case pos < float64(landed):
 		d.Where = "on the flight"

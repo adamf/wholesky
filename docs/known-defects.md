@@ -2788,6 +2788,23 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   `TestStopEndsTheDaysLoopAndWaitsForIt`,
   `TestStopWaitsForADeskAtWorkAndForItsLimitAtTheMost` and
   `TestTheWaitOfStopIsForTheDaysLoop` hold it.
+- **A passenger who missed a connection off a late flight was owed 2
+  times.** The scorecard charged the line passenger rights for each
+  passenger of a flight that landed 2 hours late or more, and then for
+  each passenger who missed a connection off that flight. The law counts 1
+  delay for a passenger, at the final destination of the booking: the
+  Court of Justice in Folkerts (C-11/11) for Regulation 261, the Canadian
+  Transportation Agency's page for Canada, and 14 CFR 260.2 for the United
+  States. The sum of a late flight now leaves out the passengers who
+  missed a connection off it, and so does the sum of a flight that lands
+  at another airport (`owedHere` in `internal/sim/airline.go`;
+  `docs/laws.md`, C4). On 30 January 2027, the day of the measure, the 8
+  carriers had 638 passengers in the 2 sums. The line was 3.083 million
+  dollars with them and is 3.060 million without: 23.5 thousand dollars,
+  of which 14.0 were Air Canada's, 5.9 British Airways', 1.5 WestJet's,
+  1.2 United's and 0.8 Lufthansa's. Still open: a passenger who misses a
+  connection off a cancelled flight, and a passenger who makes the next
+  flight. The list of the money has the 2 entries.
 
 ## Open: the day and its clock
 
@@ -4728,15 +4745,47 @@ the fixed list, because the world still flies the schedule of before.
   KLM 3 cancellations where it has none. The rest is the regime of
   Canada, which `internal/rights` has since 31 December 2026: WestJet and
   Air Canada paid nothing for a delay before it. The cure: a run names its
-  day with `WHOLESKY_TEST_DAY`, as the CI does.
-- **A passenger who misses a connection off a flight that lands 3 hours
-  late is owed 2 times.** The scorecard charges the line passenger rights
-  for each passenger of a flight that lands 2 hours late or more, and then
-  for each passenger who missed a connection off that flight, by the wait
-  for the next flight. Regulation 261 and Canada's rules count 1 delay for
-  a passenger, at the final destination. The size is not measured. The
-  cure: the first sum leaves out the passengers of the flight who missed
-  their connection.
+  day with `WHOLESKY_TEST_DAY`, as the CI does. A run of 1 January 2027
+  that named 30 January counted the regime of Canada apart: 1.21 million
+  dollars of the line on that day, of which 0.83 million were for missed
+  connections and 0.38 million for late and cancelled flights. With no
+  regime of Canada the line of that run was 1.86 million, and the run
+  before had 1.85 million.
+- **A passenger who misses a connection off a cancelled flight is in 2
+  sums.** The counter of the next flight counts the passenger as a missed
+  connection, and the scorecard owes the passenger by the wait for the
+  next flight. The sum of the cancelled flight has each passenger that the
+  flight had. On 30 January 2027 the 8 carriers of the measure had 452
+  such passengers, and the sum of the missed connections had 111.4
+  thousand dollars for them. Not measured: what the sums of the cancelled
+  flights had for the same passengers. The cure is not the cure of a late
+  flight. The sum of a cancelled flight is by a list of bookings, and the
+  passenger that the counter draws is not a booking of that flight: the
+  counter reads the first flight of the passenger's booking, and the
+  passenger is 1 row of 1 list.
+- **A passenger who makes a connection off a late flight is owed by the
+  late flight's delay.** The law counts the delay at the final
+  destination, which is the next flight's. On 30 January 2027 the 8
+  carriers had 372 such passengers. The sums of the late flights had 15.1
+  thousand dollars for them, of which 2.3 thousand were compensation and
+  the rest meals. The desk that holds a departure for its connections
+  counts a passenger whom it saves as owed nothing, and the scorecard then
+  has that passenger in the sum of the late flight. The cure: the counter
+  keeps the passengers who made the flight as it keeps those who missed
+  it, and the sum of the late flight owes them the care only.
+- **The cause of a missed connection is the carrier's when the flight
+  before it was not late.** A passenger with a connection of the minimum
+  time misses the next flight 12 times in 100 with both flights on time
+  (`airport.Misconnect`). The scorecard takes the cause of the first
+  flight, and a flight with no delay has the carrier's cause. On 30
+  January 2027 the 8 carriers had 5,112 missed connections, which were
+  1.96 of the 3.06 million dollars of the line passenger rights. 4,022 of
+  them were off a flight that was less than 2 hours late, for 1.61
+  million. Not measured: how many of those flights were on time. The
+  European Union's page gives no compensation to a passenger who misses
+  the flight because of a delay at a security check, or who is not at the
+  gate in time. The cure: a missed connection off a flight that was on
+  time is owed no compensation.
 
 - **No carrier answers the price of fuel.** At $3.33 a gallon the fuel
   part of a fare is 7 steps, fewer travellers come, and the 8 carriers

@@ -1,0 +1,215 @@
+package sim
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"log/slog"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/adamf/jetway/pkg/dcs"
+	"github.com/adamf/jetway/pkg/pnr"
+	"github.com/adamf/wholesky/internal/dayplan"
+	"github.com/adamf/wholesky/internal/world"
+)
+
+// A passenger is owed 1 time (docs/laws.md, C4). The law owes a passenger
+// with 1 booking of 2 flights by the delay at the final destination of
+// the booking, and a passenger whose booking ends where a late flight
+// lands by that flight's delay.
+//
+// 3 carriers have the same 3 flights, each in the airports of its own
+// law. Flight 0100 leaves at 08:00 and lands at the hub at 09:00. Flight
+// 0200 leaves the hub at 10:30, and flight 0202 leaves it for the same
+// airport at 17:10, which is 400 minutes later. 40 passengers are booked
+// on 0100. 0200 has 60 bookings, and each fifth booking is a party of 2:
+// 72 passengers. Flight 0100 is 180 minutes late for a cause of the
+// carrier's own, and lands at 12:00. The counter of 0200 counts M of its
+// 72 passengers as connecting off 0100, and each of them misses 0200.
+// They are at the final destination 400 minutes late, on 0202.
+//
+// What each passenger is owed, in cents:
+//
+//	the law            by the delay of 0100          by the 400 minutes at the final destination
+//	Regulation 261     EUR 250 for 430 km, 27,000    EUR 400 for a booking of more than 1,500 km
+//	                   a meal, 1,500: 28,500         in the Community, 43,200; a meal: 44,700
+//	Canada             CAD 400 for 3 hours, 29,200   CAD 700 for 6 hours, 51,100
+//	                   a meal, 1,500: 30,700         a meal: 52,600
+//	United States      a meal, 1,500                 a meal, 1,500
+//
+// The line "passenger rights" is (40 - M) passengers by the delay of
+// 0100 and M passengers by the delay at the final destination:
+//
+//	Regulation 261, M = 17   23 * 28,500 + 17 * 44,700 = 1,415,400
+//	Canada, M = 14           26 * 30,700 + 14 * 52,600 = 1,534,600
+//	United States, M = 5     35 *  1,500 +  5 *  1,500 =    60,000
+//
+// Before 1 January 2027 the first sum had each of the 40 passengers, and
+// the M passengers were owed 2 times: 1,899,900, 1,964,400 and 67,500.
+//
+// A flight that lands at another airport is late at its own airport by
+// the time of the way on. The Canadian 0100 is 60 minutes late at an
+// airport 50 km from the hub: the coaches leave 60 minutes later and take
+// 60 minutes, and the passengers are at the hub 180 minutes late. The way
+// on is for each of the 40, at 1,250 cents: 50,000. The line "passenger
+// rights" is the same 1,534,600.
+func TestAPassengerWhoMissesAConnectionIsOwedOnce(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancel()
+	airport := func(iata, country string, lat, lon float64) world.Airport {
+		return world.Airport{IATA: iata, ICAO: "X" + iata, Name: iata, City: iata, Country: country, Lat: lat, Lon: lon, TZ: "UTC"}
+	}
+	carrier := func(code, country, hub string) world.Carrier {
+		return world.Carrier{Designator: code, Name: code + " Airways", Country: country, ICAO: code + "X", Hub: hub, TTYAddress: hub + "RM" + code, Format: "typeb", Transport: "tcp"}
+	}
+	leg := func(code, number, from, to string, dep, block, km, seats int) world.Flight {
+		return world.Flight{Carrier: code, Number: number, From: from, To: to, DepMin: dep, ArrMin: dep + block, BlockMin: block, Seats: seats, KM: km}
+	}
+	three := func(code, from, hub, to string, km1, km2 int) []world.Flight {
+		return []world.Flight{leg(code, "0100", from, hub, 480, 60, km1, 60), leg(code, "0200", hub, to, 630, 200, km2, 80), leg(code, "0202", hub, to, 1030, 200, km2, 80)}
+	}
+	m := &world.Manifest{
+		Airports: []world.Airport{
+			airport("XGA", "Germany", 53.6, 10.0), airport("XGH", "Germany", 50.0, 8.6), airport("XGB", "Spain", 37.4, -5.9),
+			airport("XCA", "Canada", 48.4, -89.3), airport("XCH", "Canada", 43.7, -79.6), airport("XCB", "Canada", 49.2, -123.2),
+			airport("XCR", "Canada", 44.15, -79.6),
+			airport("XUA", "United States", 41.9, -87.9), airport("XUH", "United States", 39.9, -104.7), airport("XUB", "United States", 33.9, -118.4),
+		},
+		Carriers: []world.Carrier{carrier("LH", "Germany", "XGH"), carrier("AC", "Canada", "XCH"), carrier("UA", "United States", "XUH")},
+	}
+	m.Flights = append(m.Flights, three("LH", "XGA", "XGH", "XGB", 430, 1880)...)
+	m.Flights = append(m.Flights, three("AC", "XCA", "XCH", "XCB", 920, 3350)...)
+	m.Flights = append(m.Flights, three("UA", "XUA", "XUH", "XUB", 1430, 1380)...)
+	// The day is named: who connects is drawn from the date.
+	s, err := Boot(ctx, m, Options{GDSCount: 1, IROPSInterval: time.Hour, Day: time.Date(2000, 6, 8, 0, 0, 0, 0, time.UTC), Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(s.Stop)
+	s.DSP = nil
+	day := s.BookingDate
+	wire := strings.ToUpper(day.Format("02Jan"))
+	s.clock.Sync(time.Now(), 430, 0)
+	by := map[string]world.Flight{}
+	for _, fs := range s.Flights {
+		for _, f := range fs {
+			by[f.Carrier+f.Number] = f
+			late := 0
+			if f.Number == "0100" {
+				late = 180
+			}
+			s.fate.Update(f, func(pf *dayplan.Flight) {
+				*pf = dayplan.Flight{Duty: pf.Duty, Own: late, DepDelay: late, ArrDelay: late}
+			})
+		}
+	}
+	book := func(f world.Flight, n int) {
+		t.Helper()
+		tn := s.Tenants[f.Carrier]
+		for i := 0; i < n; i++ {
+			// Each fifth booking of the second flight is a party of 2.
+			seats := 1
+			if f.Number == "0200" && i%5 == 0 {
+				seats = 2
+			}
+			surname := fmt.Sprintf("ONCE%c%c", 'A'+i/26, 'A'+i%26)
+			rec := &pnr.PNR{RecordLocator: fmt.Sprintf("%s%s%02d", f.Carrier, f.Number[1:3], i), Status: pnr.StatusTicketed,
+				Segments: []pnr.Segment{{Ref: 1, Type: pnr.SegmentAir, Carrier: f.Carrier, FlightNum: f.Number, Class: "Y", Depart: day, WireDate: wire,
+					DepartTime: hhmmDigits(f.DepMin), Board: f.From, Off: f.To, Status: "HK", Seats: seats}},
+			}
+			for k := 0; k < seats; k++ {
+				rec.Passengers = append(rec.Passengers, pnr.Passenger{Ref: k + 1, Surname: surname, Given: string(rune('A' + k)), Title: "MR", Type: pnr.PaxAdult})
+			}
+			if err := tn.Store.CreatePNR(ctx, rec, nil); err != nil {
+				t.Fatal(err)
+			}
+			tn.Inventory.Seed(rec.Segments[0])
+		}
+	}
+	const onFirst, onSecond = 40, 72
+	missedOff := map[string]int{}
+	for _, code := range []string{"LH", "AC", "UA"} {
+		tn, in, out := s.Tenants[code], by[code+"0100"], by[code+"0200"]
+		book(in, onFirst)
+		book(out, 60)
+		if err := tn.SendPNL(ctx, out, day); err != nil {
+			t.Fatal(err)
+		}
+		key := dcs.Key{Flight: out.Carrier + out.Number, Date: wire, Board: out.From}
+		for wait := time.Now().Add(30 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+			if fl, err := tn.DCS.Flight(key); err == nil && fl.Counts().Listed == onSecond {
+				break
+			}
+			if time.Now().After(wait) {
+				t.Fatalf("the name list of %s never had its %d passengers", flightName(out), onSecond)
+			}
+		}
+		for _, minutes := range []int{150, 120, 90, 60, 46} {
+			if err := tn.CheckIn(ctx, out, day, minutes); err != nil {
+				t.Fatalf("the counter's wave of %d for %s: %v", minutes, flightName(out), err)
+			}
+		}
+		for _, x := range tn.Missed() {
+			if x.Flight.Number != "0200" || x.Inbound.Number != "0100" {
+				t.Fatalf("%s has a missed connection of %s off %s, want 0200 off 0100 only", code, flightName(x.Flight), flightName(x.Inbound))
+			}
+			missedOff[code] += x.Pax
+		}
+	}
+	w := seatWorld{s}
+	cases := []struct {
+		code, law  string
+		missed     int   // M, as the counter of 0200 counts it on 8 June
+		each, last int64 // cents by the delay of 0100, and by the delay at the final destination
+		want       int64
+	}{
+		{"LH", "Regulation 261", 17, 28500, 44700, 1415400},
+		{"AC", "Canada", 14, 30700, 52600, 1534600},
+		{"UA", "United States", 5, 1500, 1500, 60000},
+	}
+	for _, c := range cases {
+		if got := missedOff[c.code]; got != c.missed {
+			t.Errorf("%s: %d passengers missed 0200 off 0100, and the figures of the test are for %d", c.code, got, c.missed)
+			continue
+		}
+		if hand := int64(onFirst-c.missed)*c.each + int64(c.missed)*c.last; hand != c.want {
+			t.Fatalf("%s: the sum by hand is %d, and the test has %d", c.code, hand, c.want)
+		}
+		// The passengers are counted, and not the parties. They are off
+		// 0100 from its first airport, and off no other flight. A flight
+		// that carried fewer passengers than missed has none in its own sum.
+		in := by[c.code+"0100"]
+		if a, b, leg := s.missedOff(in), s.missedOff(world.Flight{Carrier: c.code, Number: "0300", From: in.From}), s.missedOff(world.Flight{Carrier: c.code, Number: "0100", From: in.To}); a != c.missed || b != 0 || leg != 0 {
+			t.Errorf("%s: %d passengers missed a flight off 0100, %d off a flight 0300 from the same airport and %d off a flight 0100 from the hub, want %d, 0 and 0", c.code, a, b, leg, c.missed)
+		}
+		if here, none := s.owedHere(in, onFirst), s.owedHere(in, c.missed-1); here != onFirst-c.missed || none != 0 {
+			t.Errorf("%s: 0100 has %d passengers in its own sum with 40 carried and %d with %d carried, want %d and 0", c.code, here, none, c.missed-1, onFirst-c.missed)
+		}
+		sc := w.scoreAt(c.code, 900)
+		if sc.Misconnected != c.missed {
+			t.Errorf("%s: the scorecard has %d missed connections, want %d", c.code, sc.Misconnected, c.missed)
+		}
+		if got := sc.Costs["passenger rights"]; got != c.want {
+			t.Errorf("%s, %s: the line passenger rights is %d cents, want %d: %d passengers at %d and %d at %d\n(each of the %d passengers of 0100 and the %d again is %d)",
+				c.code, c.law, got, c.want, onFirst-c.missed, c.each, c.missed, c.last, onFirst, c.missed, int64(onFirst)*c.each+int64(c.missed)*c.last)
+		}
+	}
+	// The Canadian 0100 lands 60 minutes late at XCR, 50 km from the hub.
+	in := by["AC0100"]
+	s.fate.Update(in, func(pf *dayplan.Flight) {
+		*pf = dayplan.Flight{Duty: pf.Duty, Own: 60, DepDelay: 60, ArrDelay: 60, Divert: "XCR"}
+	})
+	how, landed, there, km, ok := s.carriedOn(in, s.fate.Of(in))
+	if !ok || how != byRoad || landed != 600 || there != 720 || km != 50 {
+		t.Fatalf("the passengers of AC0100 go by %q, the flight is in at minute %d, they are at the hub at %d, over %d km (%v)\nwant the road, 600, 720 and 50", how, landed, there, km, ok)
+	}
+	sc := w.scoreAt("AC", 900)
+	if sc.Costs[costDiversions] != 50000 || sc.Costs["passenger rights"] != 1534600 {
+		t.Errorf("AC0100 at another airport: the way on is %d cents and the line passenger rights is %d\nwant 50000 for the 40 passengers, and 1534600: 26 at 30700 and 14 at 52600", sc.Costs[costDiversions], sc.Costs["passenger rights"])
+	}
+	if d := s.diversionOf(in, s.fate.Of(in), onFirst, 900); d == nil || d.Passengers != onFirst || d.Owed != 26*30700 {
+		t.Errorf("the diversion of AC0100 is %+v\nwant 40 passengers, and %d cents owed to the 26 who did not miss a flight at the hub", d, 26*30700)
+	}
+}

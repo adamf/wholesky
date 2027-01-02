@@ -505,8 +505,13 @@ func (w seatWorld) scoreAt(carrier string, pos float64) airline.Scorecard {
 					sc.Costs["ground staff"] += w.s.Workforce.GroundCost(code, seats, fate.DepDelay, false, booked)
 				}
 				if fate.ArrDelay >= 120 && div == nil {
+					// The law owes a passenger 1 time. This sum keeps the
+					// passengers whom the flight brought to the airport of
+					// their booking, or to a flight that they made. A
+					// passenger who missed a flight here is in the sum of
+					// the missed connections below (owedHere).
 					owed := w.s.owed(f, fate, false)
-					sc.Costs["passenger rights"] += int64(booked) * (owed.Compensation + owed.Care)
+					sc.Costs["passenger rights"] += int64(w.s.owedHere(f, booked)) * (owed.Compensation + owed.Care)
 				}
 			}
 		default:
@@ -547,6 +552,9 @@ func (w seatWorld) scoreAt(carrier string, pos float64) airline.Scorecard {
 		for _, m := range missed {
 			sc.Misconnected += m.Pax
 		}
+		// Each passenger who missed a connection, by the delay at the
+		// final destination of the booking. The sums of the late flights
+		// above do not have these passengers.
 		sc.Costs["passenger rights"] += w.s.misconnectCost(missed)
 		// What the passengers who flew bought beside the seat.
 		sold, _ := t.Extras()
@@ -739,8 +747,49 @@ func (s *Sim) owedCancelled(f world.Flight, fate dayplan.Flight, had, home int, 
 	return cents + int64(had-home)*(owed.Compensation+owed.Care) + int64(home)*(atHome.Compensation+atHome.Care)
 }
 
+// missedOff is the passengers who missed a connection off a flight of the
+// day because the flight was late, as the counters of the carrier's
+// departures count them. The arrival that a passenger connects off is a
+// flight of the same carrier.
+func (s *Sim) missedOff(f world.Flight) int {
+	t := s.Tenants[f.Carrier]
+	if t == nil {
+		return 0
+	}
+	n := 0
+	for _, m := range t.Missed() {
+		if m.Inbound.Number == f.Number && m.Inbound.From == f.From {
+			n += m.Pax
+		}
+	}
+	return n
+}
+
+// owedHere is the passengers of a flight whom the law owes by the time at
+// which the flight brings them to its airport: the passengers that the
+// flight carried, less those who missed a connection off it.
+//
+// The law owes a passenger 1 time (docs/laws.md, C4). A passenger with 1
+// booking of 2 flights is owed by the delay at the final destination of
+// the booking, which is the destination of the last flight (Regulation
+// 261, Article 2(h), and Folkerts, C-11/11, paragraph 35). Canada's
+// agency counts the compensation by the arrival at the final
+// destination, and 14 CFR 260.2 counts a delay by the arrival at the
+// destination airport of the itinerary. The passengers who missed a
+// connection are in misconnectCost, by that delay. A flight that lands
+// late has the other passengers: those whose booking ends at its
+// airport, and those who made their next flight.
+//
+// The counter of a departure draws the passengers who connect off an
+// arrival. When it draws more than the arrival carried, the arrival has
+// no passenger left in its own sum.
+func (s *Sim) owedHere(f world.Flight, carried int) int {
+	return max(carried-s.missedOff(f), 0)
+}
+
 // misconnectCost is what a carrier owes the passengers who missed a
-// connection, in cents.
+// connection, in cents. The passengers are not in the sum of the flight
+// that brought them late (owedHere).
 func (s *Sim) misconnectCost(missed []host.Missed) int64 {
 	var cents int64
 	for _, m := range missed {
