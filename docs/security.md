@@ -447,6 +447,11 @@ or a role's token. "The operator" is `X-Skyd-Secret` with the link
 secret. No route answers with an `Access-Control-Allow-Origin` header,
 so a page of another site cannot read an answer, and cannot send a
 header with a token.
+A post that a browser marks as from another site (`Sec-Fetch-Site:
+cross-site`) is refused with 403 on each route of the world's address,
+the routes that need no token with it: the switch's server has the rule
+for the whole address. The world's own pages post from the same origin,
+and a tool sends no such mark.
 
 ### The world's address (`skyd -console`, the core of a world on several machines)
 
