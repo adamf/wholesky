@@ -67,7 +67,15 @@ func TestTheLeastWaitThatBringsAPassenger(t *testing.T) {
 // the delay is the cause, and no party that misses had the time. When
 // the departure leaves 20 minutes late the room is 65 minutes: the 47
 // parties in 1,000 that miss all the same had the minimum connecting
-// time. When the inbound flight is cancelled no party had it.
+// time.
+//
+// When the inbound flight is cancelled, a party is not here only when
+// the flight is of its own booking. The bookings of the first 10 parties
+// have the inbound flight: each of them that comes for its flights is
+// counted as missed, with no flight, whatever the draw. No other party is
+// counted: the draw gives some of them the cancelled flight, they were
+// not on it, and they come for the departure. Until 1 January 2027 each
+// party that the draw gave the cancelled flight was counted as missed.
 //
 // A second station has a connection of the minimum time, 45 minutes,
 // and both flights on time. x is (0 - 0 - 10)/5 = -2, and the curve has
@@ -119,8 +127,42 @@ func TestTheCounterKeepsWhyAPartyMissed(t *testing.T) {
 		t.Errorf("the departure 20 minutes late: %d of %d miss and %d had the time; about 47 in 1,000 should miss, and each had the time", missed, connected, had)
 	}
 	held, cancelled = 0, true
-	if _, missed, had = counter(in, out); missed != connected || had != 0 {
-		t.Errorf("the arrival cancelled: %d of %d miss and %d had the time, want each and none", missed, connected, had)
+	if _, missed, had = counter(in, out); missed != 0 || had != 0 {
+		t.Errorf("the arrival cancelled, and no booking has it: %d passengers miss and %d had the time, want none", missed, had)
+	}
+	{
+		tn := &Tenant{flights: []world.Flight{in, out}, missed: map[string]Missed{},
+			inboundCancelled: func(world.Flight, time.Time) bool { return true },
+			legEarlier:       map[string]map[string][]earlierLeg{brandKey(out): {}}}
+		for _, pt := range parties[:10] {
+			tn.legEarlier[brandKey(out)][pt.key] = []earlierLeg{{f: in, class: "Y"}}
+		}
+		want, here := 0, 0
+		for i, pt := range parties[:200] {
+			_, _, comes, _ := tn.drawn(pt, out, day)
+			_, _, ok := tn.arrival(pt, out, day)
+			switch {
+			case i < 10 && comes:
+				want += len(pt.pax)
+				if ok {
+					t.Errorf("%s has the cancelled flight in its booking and comes for the departure", pt.key)
+				}
+			case i >= 10 && ok != comes:
+				t.Errorf("%s has not the cancelled flight in its booking: it comes %v, and the counter has it here %v", pt.key, comes, ok)
+			case ok:
+				here += len(pt.pax)
+			}
+		}
+		got := 0
+		for _, m := range tn.Missed() {
+			got += m.Pax
+			if !m.NoFlight || m.Inbound.Number != in.Number || m.HadTheTime() {
+				t.Errorf("the counter keeps %+v: want a party with no flight off ZZ0100", m)
+			}
+		}
+		if got != want || want == 0 || here == 0 {
+			t.Errorf("the arrival cancelled: %d passengers are counted as missed and %d are here; want the %d whose booking has the flight, and the others here", got, here, want)
+		}
 	}
 	// The room is the limit: an arrival that is late by the room left the
 	// minimum connecting time.

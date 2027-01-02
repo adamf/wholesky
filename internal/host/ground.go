@@ -952,14 +952,29 @@ func (t *Tenant) arrival(pt party, f world.Flight, day time.Time) (minutesOut in
 	if !comes {
 		return 0, nil, false // no-show
 	}
-	if connects {
-		// The inbound flight was cancelled: the passenger is not here.
-		if t.inboundCancelled != nil && t.inboundCancelled(inb, day) {
-			t.missedMu.Lock()
-			t.missed[pt.key+f.Carrier+f.Number] = Missed{Flight: f, Inbound: inb, Pax: len(pt.pax), NoFlight: true}
-			t.missedMu.Unlock()
-			return 0, nil, false
+	// A flight of the party's own booking that was to bring it here was
+	// cancelled: the party is not here. The list of the cancelled flight
+	// has the party, and what the party is owed is in the sum of that
+	// flight (docs/laws.md, C4).
+	if t.inboundCancelled != nil {
+		for _, e := range t.earlierOf(f, pt.key) {
+			if e.f.To == f.From && t.inboundCancelled(e.f, day) {
+				t.missedMu.Lock()
+				t.missed[pt.key+f.Carrier+f.Number] = Missed{Flight: f, Inbound: e.f, Pax: len(pt.pax), NoFlight: true}
+				t.missedMu.Unlock()
+				return 0, nil, false
+			}
 		}
+	}
+	if connects && t.inboundCancelled != nil && t.inboundCancelled(inb, day) {
+		// The draw gives the party an arrival that was cancelled, and that
+		// arrival is not a flight of its booking: the party was not on it,
+		// and does not connect. Until 1 January 2027 such a party was
+		// counted as a missed connection, and the passengers of the
+		// cancelled flight were counted too.
+		connects = false
+	}
+	if connects {
 		delay, held := 0, 0
 		if t.inboundDelay != nil {
 			delay = t.inboundDelay(inb, day)

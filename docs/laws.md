@@ -850,15 +850,22 @@ has no slot of its own: 400 euros and the meal, or 700 Canadian dollars
 and the meal, for a passenger who is 400 minutes late at the final
 destination.
 
-The model does not hold C4 for 2 kinds of passenger. A passenger who
+A passenger whose first flight is cancelled is on the list of that flight,
+and the sum of the cancelled flight has what the passenger is owed. The
+counter of the next flight counts the passenger as a missed connection only
+when the cancelled flight is a flight of the passenger's booking, and the
+sum of the missed connections has nothing for a passenger with no flight. A
+passenger whom the counter's draw gives a cancelled arrival that is not of
+the booking was not on that flight: the passenger does not connect, and
+comes for the departure.
+
+The model does not hold C4 for 1 kind of passenger. A passenger who
 connects off a late flight and makes the next flight is in the late
 flight's own sum, and the law counts the delay at the final destination,
-which is the next flight's. A passenger whose first flight is cancelled is
-in the sum of the cancelled flight, and the counter of the next flight
-counts a missed connection too. The cause of each is 1 thing: the counter
-draws the arrival that a passenger connects off, and that arrival is not a
-flight of the passenger's booking. `docs/known-defects.md` has the entries,
-with what each was on a day of 8 carriers.
+which is the next flight's. The counter draws the arrival that a passenger
+connects off, and that arrival is not a flight of the passenger's booking.
+`docs/known-defects.md` has the entry, with what it was on a day of 8
+carriers.
 
 Not read: Article 2(h) of Regulation 261 on a page of the regulation: the
 judgment quotes it. Not read: Canada's regulations themselves on a

@@ -241,15 +241,20 @@ func TestALateInboundFlightOnTheDay(t *testing.T) {
 	if tn.Misconnected() != 0 {
 		t.Errorf("a new day began with %d missed connections", tn.Misconnected())
 	}
-	// The inbound flight is cancelled. Nobody comes off it, on time or
-	// not, and each of its parties has missed the connection.
+	// The inbound flight is cancelled. No booking of this list has it:
+	// nobody comes off it, each party that comes is at the counter as a
+	// passenger of this airport, and nobody has missed a connection. Until
+	// 1 January 2027 each party that the draw gave the cancelled flight
+	// was absent and was counted as a missed connection, and the
+	// passengers of the cancelled flight were counted for it too
+	// (TestTheCounterKeepsWhyAPartyMissed has a booking with the flight).
 	late = 0
 	tn.inboundCancelled = func(world.Flight, time.Time) bool { return true }
-	if still, gone := run(); still != 0 || gone != noShows+connected {
-		t.Errorf("with the inbound cancelled %d parties still connect and %d are absent; want none and %d", still, gone, noShows+connected)
+	if still, gone := run(); still != 0 || gone != noShows {
+		t.Errorf("with the inbound cancelled %d parties still connect and %d are absent; want none and the %d that stay away", still, gone, noShows)
 	}
-	if got := tn.Misconnected(); got < connected || got > 3*connected {
-		t.Errorf("with the inbound cancelled %d passengers missed; %d parties were to connect", got, connected)
+	if got := tn.Misconnected(); got != 0 {
+		t.Errorf("with the inbound cancelled %d passengers missed a connection; no booking has the flight, and %d parties were drawn off it", got, connected)
 	}
 	tn.inboundCancelled = nil
 	tn.NewDay()

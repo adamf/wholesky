@@ -3046,6 +3046,26 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   the message has the cause that the law has: the weather for the codes 71
   to 77, the air system for 81 to 89, and for 93 and 95 the cause of the
   message of the flight that brought the aircraft or the crew.
+- **A passenger who missed a connection off a cancelled flight was in 2
+  sums.** The counter of a departure drew the arrival that a party
+  connects off. When the draw gave a cancelled arrival, the party was
+  counted as a missed connection and was owed by the wait for the next
+  flight, and the sum of the cancelled flight had each passenger of that
+  flight too. The counter now counts a party as missed off a cancelled
+  flight only when the flight is of the party's own booking, and the sum
+  of the missed connections has nothing for such a party: the sum of the
+  cancelled flight has it, by the flight's list. A party that the draw
+  gives a cancelled arrival which is not of its booking does not connect,
+  and comes for the departure. On 30 January 2027 with the 8 carriers of
+  the measure, the 452 passengers of the draw and their 111.4 thousand
+  dollars are gone: the line passenger rights was 1,976.9 thousand dollars
+  and is 1,865.5. 437 passengers now come for their flight. 357
+  passengers, whose own booking has a cancelled flight, are now counted as
+  missed and do not board, where they boarded before: the missed
+  connections went from 5,112 to 5,017, and the passengers carried from
+  695,966 to 696,060. The sums of the 28 cancelled flights have 461.8
+  thousand dollars for 4,726 passengers.
+
 ## Open: the day and its clock
 
 - **The tables of 14 days that were made before 25 December 2026 are of
@@ -5010,18 +5030,6 @@ the fixed list, because the world still flies the schedule of before.
   connections and 0.38 million for late and cancelled flights. With no
   regime of Canada the line of that run was 1.86 million, and the run
   before had 1.85 million.
-- **A passenger who misses a connection off a cancelled flight is in 2
-  sums.** The counter of the next flight counts the passenger as a missed
-  connection, and the scorecard owes the passenger by the wait for the
-  next flight. The sum of the cancelled flight has each passenger that the
-  flight had. On 30 January 2027 the 8 carriers of the measure had 452
-  such passengers, and the sum of the missed connections had 111.4
-  thousand dollars for them. Not measured: what the sums of the cancelled
-  flights had for the same passengers. The cure is not the cure of a late
-  flight. The sum of a cancelled flight is by a list of bookings, and the
-  passenger that the counter draws is not a booking of that flight: the
-  counter reads the first flight of the passenger's booking, and the
-  passenger is 1 row of 1 list.
 - **A passenger who makes a connection off a late flight is owed by the
   late flight's delay.** The law counts the delay at the final
   destination, which is the next flight's. On 30 January 2027 the 8

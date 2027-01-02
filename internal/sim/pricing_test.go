@@ -339,6 +339,13 @@ func TestWhatAMissedConnectionCosts(t *testing.T) {
 	if got := s.misconnectCost([]host.Missed{us}); got != 1500 {
 		t.Errorf("a passenger at Dallas with 4 hours to wait is owed %d cents, want 1500", got)
 	}
+	// A party whose flight from Munich was cancelled is on the list of
+	// that flight, and the sum of the cancelled flight has what it is
+	// owed: the sum of the missed connections has nothing for it.
+	noFlight := host.Missed{Flight: out, Inbound: in, Pax: 2, NoFlight: true}
+	if got := s.misconnectCost([]host.Missed{noFlight, party}); got != 2*(43200+1500+15000) {
+		t.Errorf("a party off a cancelled flight and the party of 2 are owed %d cents in the sum of the missed connections, want the %d of the party of 2", got, 2*(43200+1500+15000))
+	}
 	if got := s.misconnectCost(nil); got != 0 {
 		t.Errorf("nobody missed and the cost is %d", got)
 	}

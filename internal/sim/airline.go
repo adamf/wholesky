@@ -799,6 +799,12 @@ func (s *Sim) misconnectCost(missed []host.Missed) int64 {
 	var cents int64
 	c := s.causer()
 	for _, m := range missed {
+		if m.NoFlight {
+			// The flight before was cancelled. The party is on the list
+			// of that flight, and the sum of the cancelled flight has what
+			// it is owed (owedCancelled): 1 passenger is in 1 sum.
+			continue
+		}
 		owed := s.owedMisconnectBy(c, m)
 		cents += int64(m.Pax) * (owed.Compensation + owed.Care)
 	}
